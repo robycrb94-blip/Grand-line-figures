@@ -1,45 +1,41 @@
 {
-
-  "note": "Fonti pubbliche consultate automaticamente. Il sistema rispetta la disponibilità tecnica delle pagine: non legge account privati né post social non accessibili.",
-
+  "note": "Fonti pubbliche consultate automaticamente. Le fonti commerciali segnalano prodotti e preordini pubblicati dai rivenditori, non annunci ufficiali dei produttori. Non vengono letti account privati né post social non accessibili.",
   "sources": [
-
     {
-
       "name": "ONE PIECE.com - Figure ufficiali",
-
       "url": "https://one-piece.com/figure/index.html",
-
       "mode": "html",
-
       "type": "release",
-
       "kind": "Ufficiale",
-
       "region": "Giappone",
-
       "path_contains": "/figure/"
-
     },
-
     {
-
       "name": "Yasuee - One Piece Hobby News",
-
       "url": "https://yasuee.com/news/ip/one-piece",
-
       "mode": "html",
-
       "type": "release",
-
       "kind": "Ufficiale",
-
       "region": "Internazionale",
-
       "path_contains": "/news/"
-
+    },
+    {
+      "name": "Kaioland - One Piece Figure e Resin",
+      "url": "https://www.kaioland.com/en/categoria-producto/one-piece/",
+      "mode": "html",
+      "type": "release",
+      "kind": "Resin",
+      "region": "Europa / Internazionale",
+      "path_contains": "/product"
+    },
+    {
+      "name": "ClubHouse Statues - One Piece Resin",
+      "url": "https://www.clubhousestatues.com/product-category/anime/one-piece/",
+      "mode": "html",
+      "type": "release",
+      "kind": "Resin",
+      "region": "Internazionale",
+      "path_contains": "/product/"
     }
-
   ]
-
 }
