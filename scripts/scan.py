@@ -1,134 +1,188 @@
 import json
 import hashlib
+import re
 import urllib.request
 import xml.etree.ElementTree as ET
+from html import unescape
+from html.parser import HTMLParser
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from html import unescape
 from pathlib import Path
+from urllib.parse import urljoin, urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES_FILE = ROOT / "sources.json"
 FEED_FILE = ROOT / "data" / "feed.json"
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; GrandLineFigures/1.0; +https://github.com/robycrb94-blip/Grand-line-figures)"}
 
 
 def clean(value):
-    if not value:
-        return ""
-    return " ".join(unescape(str(value)).split())
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", str(value or ""))).split())
 
 
 def parse_date(value):
     if not value:
         return None
+    value = clean(value)
     try:
         dt = parsedate_to_datetime(value)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
         return dt.astimezone(timezone.utc).isoformat()
     except Exception:
         try:
-            return datetime.fromisoformat(
-                value.replace("Z", "+00:00")
-            ).astimezone(timezone.utc).isoformat()
+            dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.astimezone(timezone.utc).isoformat()
         except Exception:
             return None
 
 
-def get_text(element, names):
-    for child in element:
-        if child.tag.split("}")[-1] in names and child.text:
-            return clean(child.text)
-    return ""
+def classify(title, fallback):
+    text = title.lower()
+    if any(x in text for x in ("reissue", "re-release", "åè²©", "åçç£", "åçºå£²", "ristampa")):
+        return "reprint"
+    if any(x in text for x in ("pre-order", "preorder", "pre order", "reservations open", "äºç´éå§", "äºç´åä»")):
+        return "preorder"
+    if any(x in text for x in ("leak", "leaked", "ãªã¼ã¯")):
+        return "leak"
+    if any(x in text for x in ("rumor", "rumour", "rumored", "å")):
+        return "rumor"
+    if any(x in text for x in ("coming", "arrives", "launches", "release", "debut", "çºå£²", "ç»å ´")):
+        return "release"
+    return fallback
 
 
-def get_link(element):
-    for child in element:
-        if child.tag.split("}")[-1] == "link":
-            href = child.attrib.get("href")
+def classify_kind(title, default):
+    text = title.lower()
+    if any(x in text for x in ("resin", "garage kit", "jimei palace", "tsume", "prime 1", "statue", "resina")):
+        return "Resin"
+    return default
+
+
+class LinkParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.links = []
+        self.current = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() == "a":
+            attrs = dict(attrs)
+            href = attrs.get("href")
             if href:
-                return href
-            if child.text:
-                return child.text.strip()
-    return ""
+                self.current = {"href": href, "parts": []}
+
+    def handle_data(self, data):
+        if self.current is not None:
+            self.current["parts"].append(data)
+
+    def handle_endtag(self, tag):
+        if tag.lower() == "a" and self.current is not None:
+            title = clean(" ".join(self.current["parts"]))
+            if title:
+                self.links.append((self.current["href"], title))
+            self.current = None
+
+
+def fetch_url(url):
+    request = urllib.request.Request(url, headers=HEADERS)
+    with urllib.request.urlopen(request, timeout=25) as response:
+        return response.read()
+
+
+def make_item(source, title, link, description="", date=None):
+    item_id = hashlib.sha256(link.encode("utf-8")).hexdigest()[:20]
+    return {
+        "id": item_id,
+        "title": title[:300],
+        "description": clean(description)[:1000],
+        "url": link,
+        "published_at": parse_date(date),
+        "source": source["name"],
+        "type": classify(title, source.get("type", "release")),
+        "kind": classify_kind(title, source.get("kind", "Ufficiale")),
+        "region": source.get("region", "Internazionale"),
+    }
 
 
 def read_feed(source):
-    request = urllib.request.Request(
-        source["url"],
-        headers={"User-Agent": "GrandLineFigures/1.0"},
-    )
-    with urllib.request.urlopen(request, timeout=20) as response:
-        content = response.read()
-
-    root = ET.fromstring(content)
+    root = ET.fromstring(fetch_url(source["url"]))
     results = []
-
     for element in root.iter():
         if element.tag.split("}")[-1] not in ("item", "entry"):
             continue
-
-        title = get_text(element, ["title"])
-        link = get_link(element)
-        description = get_text(
-            element, ["description", "summary", "content", "encoded"]
-        )
-        date = get_text(element, ["pubDate", "published", "updated", "date"])
-
-        if not title or not link:
-            continue
-
-        item_id = hashlib.sha256(link.encode("utf-8")).hexdigest()[:20]
-        results.append({
-            "id": item_id,
-            "title": title,
-            "description": description[:1000],
-            "url": link,
-            "published_at": parse_date(date),
-            "source": source["name"],
-            "type": source["type"],
-            "kind": source["kind"],
-            "region": source["region"],
-        })
-
+        title = ""
+        link = ""
+        description = ""
+        date = ""
+        for child in element:
+            name = child.tag.split("}")[-1]
+            if name == "title" and child.text:
+                title = clean(child.text)
+            elif name == "link":
+                link = child.attrib.get("href") or (child.text or "").strip()
+            elif name in ("description", "summary", "content", "encoded") and child.text:
+                description = clean(child.text)
+            elif name in ("pubDate", "published", "updated", "date") and child.text:
+                date = child.text
+        if title and link:
+            results.append(make_item(source, title, urljoin(source["url"], link), description, date))
     return results
 
 
-def main():
-    with open(SOURCES_FILE, encoding="utf-8") as file:
-        config = json.load(file)
+def read_html(source):
+    raw = fetch_url(source["url"]).decode("utf-8", errors="replace")
+    parser = LinkParser()
+    parser.feed(raw)
+    results = []
+    base_host = urlparse(source["url"]).netloc
+    for href, title in parser.links:
+        link = urljoin(source["url"], href)
+        parsed = urlparse(link)
+        if parsed.scheme not in ("http", "https") or parsed.netloc != base_host:
+            continue
+        if source.get("path_contains") and source["path_contains"] not in parsed.path:
+            continue
+        if source.get("match_any"):
+            lowered = title.lower()
+            if not any(term.lower() in lowered for term in source["match_any"]):
+                continue
+        if len(title) < 12:
+            continue
+        results.append(make_item(source, title, link))
+    unique = {}
+    for item in results:
+        unique[item["url"]] = item
+    return list(unique.values())
 
+
+def main():
+    config = json.loads(SOURCES_FILE.read_text(encoding="utf-8"))
     items = {}
     if FEED_FILE.exists():
         try:
             old = json.loads(FEED_FILE.read_text(encoding="utf-8"))
             for item in old.get("items", []):
-                items[item["id"]] = item
-        except (json.JSONDecodeError, OSError, KeyError, TypeError):
+                if item.get("id"):
+                    items[item["id"]] = item
+        except (json.JSONDecodeError, OSError, TypeError):
             pass
 
     for source in config.get("sources", []):
         try:
-            found = read_feed(source)
+            found = read_html(source) if source.get("mode") == "html" else read_feed(source)
             for item in found:
                 items[item["id"]] = item
             print(f"OK: {source['name']} - {len(found)} elementi")
         except Exception as error:
-            print(f"ERRORE: {source.get('name', 'Fonte')}: {error}")
+            print(f"ERRORE: {source.get('name', 'Fonte')}: {type(error).__name__}: {error}")
 
-    ordered = sorted(
-        items.values(),
-        key=lambda item: item.get("published_at") or "",
-        reverse=True,
-    )
-    output = {
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-        "items": ordered[:1000],
-    }
-
+    ordered = sorted(items.values(), key=lambda item: item.get("published_at") or "", reverse=True)
+    output = {"updated_at": datetime.now(timezone.utc).isoformat(), "items": ordered[:1000]}
     FEED_FILE.parent.mkdir(parents=True, exist_ok=True)
-    FEED_FILE.write_text(
-        json.dumps(output, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
+    FEED_FILE.write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Archivio aggiornato: {len(output['items'])} segnalazioni")
 
 
