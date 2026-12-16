@@ -1,5 +1,4 @@
 
-
 import json
 import hashlib
 import re
@@ -18,12 +17,19 @@ SOURCES_FILE = ROOT / "sources.json"
 FEED_FILE = ROOT / "data" / "feed.json"
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; GrandLineFigures/1.9)"
+    "User-Agent": "Mozilla/5.0 (compatible; GrandLineFigures/2.0)"
 }
 
+# Immagini controllate direttamente sulle schede ufficiali MegaHouse.
 IMAGE_OVERRIDES = {
     "https://one-piece.com/figure/83557/index.html":
-        "https://en.megahobby.jp/cdn/shop/files/thumb_e9ca3a5f-f742-4f88-969f-25a3ab1169b2_300x300_crop_top.jpg?v=1791595900"
+        "https://en.megahobby.jp/cdn/shop/files/thumb_e9ca3a5f-f742-4f88-969f-25a3ab1169b2_300x300_crop_top.jpg?v=1791595900",
+
+    "https://one-piece.com/figure/83806/index.html":
+        "https://www.megahobby.jp/images/item/item_0000006226_wFPh4UjLRfav_01.jpg",
+
+    "https://one-piece.com/figure/83675/index.html":
+        "https://megahobby.jp/images/item/item_0000006182_Gm2t2ZsLvmse_01.jpg",
 }
 
 PRODUCT_TERMS = (
@@ -314,6 +320,8 @@ class ProductImageParser(HTMLParser):
                 attrs.get("class", "")
                 + " "
                 + attrs.get("id", "")
+                + " "
+                + attrs.get("alt", "")
             ).lower()
 
             if any(word in classes for word in (
@@ -323,7 +331,10 @@ class ProductImageParser(HTMLParser):
                 "product-main",
                 "product-gallery",
                 "attachment-woocommerce_single",
-                "wp-image"
+                "wp-image",
+                "mainvisual",
+                "item_main",
+                "item-image"
             )):
                 self.product_images.append(image)
             else:
@@ -341,23 +352,37 @@ def fetch_product_image(url):
     try:
         request = urllib.request.Request(url, headers=HEADERS)
 
-        with urllib.request.urlopen(request, timeout=12) as response:
+        with urllib.request.urlopen(request, timeout=15) as response:
             html = response.read().decode("utf-8", errors="replace")
 
         parser = ProductImageParser()
         parser.feed(html)
 
+        # Priorità:
+        # 1. Immagini riconosciute come immagini prodotto.
+        # 2. Altre immagini presenti nella pagina.
+        # 3. Metadati generici, che potrebbero contenere immagini standard.
         candidates = (
             parser.product_images
-            + parser.meta_images
             + parser.other_images
+            + parser.meta_images
+        )
+
+        ignored = (
+            "logo", "favicon", "icon", "banner",
+            "loading", "no-image", "noimage"
         )
 
         for candidate in candidates:
             image = valid_image_url(candidate, url)
 
-            if image:
-                return image
+            if not image:
+                continue
+
+            if any(word in image.lower() for word in ignored):
+                continue
+
+            return image
 
         patterns = (
             r'"image"\s*:\s*"([^"]+)"',
@@ -615,9 +640,8 @@ def main():
                 f"{type(error).__name__}: {error}"
             )
 
-    # Per ONE PIECE.com rileggi sempre la pagina prodotto:
-    # le vecchie URL immagine possono essere errate anche se non vuote.
-    # Per Kaioland e ClubHouse conserva invece le anteprime già corrette.
+    # Rilettura delle pagine ufficiali e recupero delle immagini.
+    # Per Kaioland e ClubHouse si interviene solo se manca l'immagine.
     targets = [
         item for item in items.values()
         if (
@@ -638,7 +662,7 @@ def main():
     recovered = 0
 
     print(
-        f"Ricerca immagini mancanti nelle schede prodotto: "
+        f"Ricerca immagini nelle schede prodotto: "
         f"{len(targets)} pagine"
     )
 
@@ -665,8 +689,7 @@ def main():
         f"Nuove immagini recuperate dalle schede: {recovered}"
     )
 
-    # Applica per ultima l'immagine MegaHouse verificata.
-    # Nessun recupero automatico può sostituirla.
+    # Le immagini verificate hanno sempre la precedenza.
     for item in items.values():
         override = IMAGE_OVERRIDES.get(item.get("url", ""))
 
@@ -711,3 +734,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
