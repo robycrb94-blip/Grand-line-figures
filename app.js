@@ -814,8 +814,7 @@ function render() {
             ? `<img class="item-image"
                     src="${safeUrl(x.image_url)}"
                     alt="${esc(x.title)}"
-                    loading="${index < 6 ? 'eager' : 'lazy'}"
-                    decoding="async"
+                    loading="eager"
                     onerror="this.style.display='none';this.parentElement.classList.add('image-missing')">`
             : `<span class="image-placeholder">ANTEPRIMA NON DISPONIBILE</span>`
           }
