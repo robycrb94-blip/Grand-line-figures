@@ -1,0 +1,233 @@
+
+.menu-toggle {
+  width: 42px;
+  height: 42px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  background: #24252b;
+  border: 1px solid #383941;
+  border-radius: 9px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.menu-toggle span {
+  display: block;
+  width: 20px;
+  height: 2px;
+  background: #fff;
+  border-radius: 3px;
+}
+
+header .brand {
+  flex: 1;
+  margin-left: 12px;
+}
+
+#menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0,0,0,.72);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .25s, visibility .25s;
+}
+
+#menu-overlay.open {
+  opacity: 1;
+  visibility: visible;
+}
+
+#side-menu {
+  position: fixed;
+  z-index: 1001;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(310px, 84vw);
+  padding: calc(22px + env(safe-area-inset-top)) 18px 25px;
+  background: #191b20;
+  border-right: 1px solid #383941;
+  transform: translateX(-105%);
+  transition: transform .25s ease;
+  overflow-y: auto;
+  box-shadow: 12px 0 35px rgba(0,0,0,.35);
+}
+
+#side-menu.open {
+  transform: translateX(0);
+}
+
+.drawer-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 22px;
+  border-bottom: 1px solid #30323a;
+  margin-bottom: 20px;
+}
+
+.drawer-title {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+}
+
+.drawer-subtitle {
+  display: block;
+  color: #9296a1;
+  font-size: 10px;
+  margin-top: 5px;
+  letter-spacing: 1px;
+}
+
+.drawer-close {
+  background: #292c33;
+  border: 1px solid #41434b;
+  color: white;
+  padding: 8px 11px;
+  font-size: 18px;
+}
+
+.drawer-label {
+  color: #9296a1;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  margin: 20px 8px 10px;
+}
+
+.drawer-link {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 15px 13px;
+  margin: 5px 0;
+  text-align: left;
+  color: #d7d8dc;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.drawer-link .drawer-icon {
+  width: 25px;
+  text-align: center;
+  font-size: 19px;
+}
+
+.drawer-link.active {
+  background: #3a1c20;
+  border-color: #713039;
+  color: white;
+}
+
+.drawer-link.active .drawer-icon {
+  color: #ff626d;
+}
+
+.drawer-footer {
+  margin-top: 30px;
+  padding: 14px 9px;
+  border-top: 1px solid #30323a;
+  color: #777d87;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.app-view {
+  display: none;
+  min-height: 50vh;
+}
+
+.app-view.active {
+  display: block;
+}
+
+#view-calculator {
+  padding: 30px 5vw 45px;
+}
+
+#view-calculator #price-calculator {
+  max-width: 650px;
+  margin: 0 auto;
+}
+
+.section-heading {
+  max-width: 800px;
+  margin: 30px auto 25px;
+  padding: 0 5vw;
+}
+
+.section-heading .eyebrow {
+  margin-bottom: 10px;
+}
+
+.section-heading h1 {
+  font-size: clamp(30px, 7vw, 48px);
+  margin: 0 0 12px;
+}
+
+.section-heading p {
+  color: #aeb1ba;
+  line-height: 1.6;
+}
+
+.coming-soon {
+  max-width: 650px;
+  margin: 35px auto;
+  padding: 30px 22px;
+  text-align: center;
+  background: #191b20;
+  border: 1px solid #30323a;
+  border-radius: 14px;
+}
+
+.coming-soon .coming-icon {
+  font-size: 38px;
+  margin-bottom: 15px;
+}
+
+.coming-soon h2 {
+  margin: 0 0 10px;
+  font-size: 20px;
+}
+
+.coming-soon p {
+  color: #9296a1;
+  line-height: 1.6;
+  font-size: 13px;
+}
+
+body.menu-open {
+  overflow: hidden;
+}
+
+@media (max-width: 480px) {
+  header {
+    padding-left: 4vw;
+    padding-right: 4vw;
+  }
+
+  header .brand b {
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+
+  header .brand small {
+    font-size: 8px;
+    letter-spacing: 1.3px;
+  }
+
+  #view-calculator {
+    padding-left: 4vw;
+    padding-right: 4vw;
+  }
+}
