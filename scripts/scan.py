@@ -30,6 +30,10 @@ IMAGE_OVERRIDES = {
     "https://one-piece.com/figure/83675/index.html":
         "https://megahobby.jp/images/item/item_0000006182_Gm2t2ZsLvmse_01.jpg",
 
+    # WALLSTAR Nami - Elbaf Arc, immagine dalla scheda ufficiale MegaHouse.
+    "https://one-piece.com/figure/83505/index.html":
+        "https://en.megahobby.jp/cdn/shop/files/wallstar-one-piece-nami-elbaf-arc_04_1024x.jpg?v=1791596063",
+
     # Immagini controllate manualmente.
     "https://one-piece.com/figure/82757/index.html":
         "https://animenoseichi.com/files/productos/imagen_2026-09-18_123146554_1.png",
@@ -103,6 +107,13 @@ def valid_image_url(url, base_url=""):
             return ""
 
         lowered = url.lower()
+
+        # ONE PIECE.com resta una fonte per le schede e i dati,
+        # ma le sue immagini vengono escluse: alcune URL hanno restituito
+        # fotografie appartenenti a personaggi diversi.
+        host = (parsed.hostname or "").lower()
+        if host == "one-piece.com" or host.endswith(".one-piece.com"):
+            return ""
 
         if any(term in lowered for term in BAD_IMAGE_TERMS):
             return ""
@@ -704,14 +715,14 @@ def main():
                 f"{type(error).__name__}: {error}"
             )
 
-    # Ricontrolla le pagine prodotto anche quando esiste già un'immagine.
+    # Ricontrolla le pagine prodotto dei rivenditori di statue.
+    # ONE PIECE.com non viene più interrogato per recuperare fotografie.
     targets = [
         item for item in items.values()
         if (
             item.get("url", "").startswith("http")
             and (
-                "one piece.com" in item.get("source", "").lower()
-                or "kaioland" in item.get("source", "").lower()
+                "kaioland" in item.get("source", "").lower()
                 or "clubhouse statues" in item.get("source", "").lower()
             )
         )
