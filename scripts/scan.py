@@ -13,7 +13,7 @@ from urllib.parse import urljoin, urlparse
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES_FILE = ROOT / "sources.json"
 FEED_FILE = ROOT / "data" / "feed.json"
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; GrandLineFigures/1.2)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; GrandLineFigures/1.4)"}
 
 PRODUCT_TERMS = (
     "figure", "figurine", "statue", "resin", "garage kit", "scale figure",
@@ -78,19 +78,17 @@ def is_relevant(source_name, title, link):
     path = urlparse(link).path.lower().rstrip("/")
     name = source_name.lower()
     if "one piece.com" in name:
-        # Solo schede prodotto numerate, non menu e categorie.
         return bool(re.search(r"/figure/\d+(?:/index\.html)?$", path))
     if "yasuee" in name:
-        # Yasuee usa /news/ip/<categoria> per gli archivi: non sono articoli.
-        # Gli articoli hanno invece un solo slug dopo /news/.
         parts = [p for p in path.split("/") if p]
         if len(parts) != 2 or parts[0] != "news":
             return False
-        if not any(term in title.lower() or term.replace(" ", "-") in path for term in PRODUCT_TERMS):
-            return False
-        if any(term in title.lower() or term.replace(" ", "-") in path for term in EXCLUDE_TERMS):
-            return False
-        return True
+        lowered = title.lower()
+        return any(term in lowered or term.replace(" ", "-") in path for term in PRODUCT_TERMS) and not any(term in lowered for term in EXCLUDE_TERMS)
+    if "clubhouse statues" in name:
+        # La categoria ClubHouse contiene nomi brevi senza le parole "figure/statue".
+        # Accettiamo solo schede prodotto interne, non pagine categoria o menu.
+        return "/product/" in path and len(title) >= 3 and not any(term in title.lower() for term in EXCLUDE_TERMS)
     lowered = title.lower()
     return any(term in lowered for term in PRODUCT_TERMS) and not any(term in lowered for term in EXCLUDE_TERMS)
 
@@ -126,10 +124,7 @@ def fetch_url(url):
 
 
 def make_item(source, title, link, description="", date=None):
-    title = clean(title)
-    # Evita che il testo descrittivo accodato al titolo diventi un titolo enorme.
-    title = re.split(r"\s+(?=(?:BANPRESTO|MegaHouse|Bandai|The figure|This figure|It features|The statue)\s+(?:has|is|will|features|stands|measures|uses))", title, maxsplit=1, flags=re.I)[0]
-    title = title[:220].strip()
+    title = clean(title)[:220].strip()
     return {
         "id": hashlib.sha256(link.encode("utf-8")).hexdigest()[:20],
         "title": title,
@@ -180,7 +175,7 @@ def read_html(source):
             continue
         if source.get("path_contains") and source["path_contains"] not in parsed.path:
             continue
-        if len(title) < 12 or not is_relevant(source["name"], title, link):
+        if len(title) < 3 or not is_relevant(source["name"], title, link):
             continue
         results.append(make_item(source, title, link))
     return list({item["url"]: item for item in results}.values())
@@ -194,7 +189,6 @@ def main():
             old = json.loads(FEED_FILE.read_text(encoding="utf-8"))
             for item in old.get("items", []):
                 if item.get("id") and is_relevant(item.get("source", ""), item.get("title", ""), item.get("url", "")):
-                    # Ricalcola classificazione anche per gli elementi già archiviati.
                     item["type"] = classify(item.get("title", ""), item.get("type", "release"), item.get("url", ""))
                     item["kind"] = classify_kind(item.get("title", ""), item.get("kind", "Ufficiale"), item.get("url", ""))
                     items[item["id"]] = item
