@@ -1,4 +1,5 @@
 
+
 import json
 import hashlib
 import re
@@ -20,8 +21,6 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; GrandLineFigures/1.9)"
 }
 
-# Immagini verificate manualmente: hanno priorità assoluta
-# rispetto a quelle recuperate automaticamente.
 IMAGE_OVERRIDES = {
     "https://one-piece.com/figure/83557/index.html":
         "https://en.megahobby.jp/cdn/shop/files/thumb_e9ca3a5f-f742-4f88-969f-25a3ab1169b2_300x300_crop_top.jpg?v=1791595900"
@@ -616,18 +615,22 @@ def main():
                 f"{type(error).__name__}: {error}"
             )
 
-    # Recupera immagini solo quando mancano.
-    # Evita di sovrascrivere le immagini già presenti
-    # con immagini generiche o non pertinenti.
+    # Per ONE PIECE.com rileggi sempre la pagina prodotto:
+    # le vecchie URL immagine possono essere errate anche se non vuote.
+    # Per Kaioland e ClubHouse conserva invece le anteprime già corrette.
     targets = [
         item for item in items.values()
         if (
             item.get("url", "").startswith("http")
-            and not item.get("image_url")
             and (
                 "one piece.com" in item.get("source", "").lower()
-                or "kaioland" in item.get("source", "").lower()
-                or "clubhouse statues" in item.get("source", "").lower()
+                or (
+                    not item.get("image_url")
+                    and (
+                        "kaioland" in item.get("source", "").lower()
+                        or "clubhouse statues" in item.get("source", "").lower()
+                    )
+                )
             )
         )
     ]
@@ -708,5 +711,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-
