@@ -3,6 +3,7 @@ const $ = s => document.querySelector(s);
 
 let all = [];
 let tab = 'news';
+
 let favorites = new Set(
   JSON.parse(localStorage.getItem('glf-favs') || '[]')
 );
@@ -10,6 +11,7 @@ let favorites = new Set(
 async function load() {
   try {
     const r = await fetch('./data/feed.json?' + Date.now());
+
     if (!r.ok) throw Error();
 
     const j = await r.json();
@@ -17,8 +19,10 @@ async function load() {
 
     $('#status').textContent =
       `Archivio aggiornato: ${j.updated_at ? new Date(j.updated_at).toLocaleString('it-IT') : 'data non disponibile'} · ${all.length} segnalazioni`;
+
   } catch (e) {
     all = [];
+
     $('#status').textContent =
       'Archivio non ancora pubblicato: controlla le fonti RSS.';
   }
@@ -26,10 +30,38 @@ async function load() {
   render();
 }
 
+function getManufacturer(item) {
+  const text = [
+    item.title || '',
+    item.description || '',
+    item.source || ''
+  ].join(' ').toLowerCase();
+
+  // Figuarts è una voce distinta nel menu.
+  if (/s\.?h\.?\s*figuarts|figuarts(?:\s*zero)?/.test(text)) {
+    return 'Figuarts';
+  }
+
+  if (/banpresto|\bbp\b/.test(text)) {
+    return 'Banpresto';
+  }
+
+  if (/megahouse|mega\s*house|portrait\s*of\s*pirates|\bp\.?o\.?p\.?\b/.test(text)) {
+    return 'MegaHouse';
+  }
+
+  if (/\bbandai\b/.test(text)) {
+    return 'Bandai';
+  }
+
+  return 'Altro';
+}
+
 function render() {
   const q = $('#search').value.toLowerCase();
   const kind = $('#kind').value;
   const region = $('#region').value;
+  const manufacturer = $('#manufacturer').value;
 
   const arr = all.filter(x => {
     const leak = x.type === 'leak' || x.type === 'rumor';
@@ -41,8 +73,16 @@ function render() {
     if (kind !== 'all' && x.kind !== kind) return false;
     if (region !== 'all' && x.region !== region) return false;
 
-    return (x.title + ' ' + (x.description || '') + ' ' + (x.source || ''))
-      .toLowerCase().includes(q);
+    if (
+      manufacturer !== 'all' &&
+      getManufacturer(x) !== manufacturer
+    ) return false;
+
+    return (
+      x.title + ' ' +
+      (x.description || '') + ' ' +
+      (x.source || '')
+    ).toLowerCase().includes(q);
   });
 
   $('#count').textContent = all.length;
@@ -73,6 +113,7 @@ function render() {
           <span class="tag ${x.type === 'official' ? 'official' : (['leak','rumor'].includes(x.type) ? 'leak' : '')}">
             ${label(x.type)}
           </span>
+
           <span class="tag">${esc(x.kind || 'Da classificare')}</span>
           <span class="tag">${esc(x.region || 'Globale')}</span>
         </div>
@@ -90,6 +131,7 @@ function render() {
           <a href="${safeUrl(x.url)}" target="_blank" rel="noopener">
             Apri fonte originale ↗
           </a>
+
           <button class="fav" data-fav="${esc(x.id)}">
             ${favorites.has(x.id) ? '♥' : '♡'}
           </button>
@@ -150,9 +192,11 @@ function esc(s) {
 function safeUrl(u) {
   try {
     const x = new URL(u);
+
     return ['http:', 'https:'].includes(x.protocol)
       ? esc(x.href)
       : '#';
+
   } catch {
     return '#';
   }
@@ -161,8 +205,10 @@ function safeUrl(u) {
 document.querySelectorAll('.tab').forEach(b => {
   b.onclick = () => {
     document.querySelector('.tab.active').classList.remove('active');
+
     b.classList.add('active');
     tab = b.dataset.tab;
+
     render();
   };
 });
@@ -170,6 +216,7 @@ document.querySelectorAll('.tab').forEach(b => {
 $('#search').oninput = render;
 $('#kind').onchange = render;
 $('#region').onchange = render;
+$('#manufacturer').onchange = render;
 
 load();
 
