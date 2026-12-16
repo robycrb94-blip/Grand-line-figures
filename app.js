@@ -5,6 +5,7 @@ let all = [];
 let tab = 'news';
 let archiveStatus = 'Caricamento archivio…';
 let selectedCharacter = '';
+let manualFx = false;
 
 let favorites = new Set(
   JSON.parse(localStorage.getItem('glf-favs') || '[]')
@@ -130,7 +131,7 @@ function getLine(item) {
   return 'Non identificata';
 }
 
-// DATA DI USCITA, SE PRESENTE NEL TITOLO
+// DATA DI USCITA
 function getRelease(item) {
   const text = getText(item);
 
@@ -200,7 +201,7 @@ function safeUrl(u) {
   }
 }
 
-// CAMPI RICERCA E ARCHIVIO PERSONAGGI
+// RICERCA E ARCHIVIO PERSONAGGI
 function createCharacterControls() {
   if ($('#character-controls')) return;
 
@@ -230,9 +231,7 @@ function createCharacterControls() {
       color:#aaa;
       font-size:12px;
       padding:0 3px;
-    ">
-      Archivio personaggi
-    </div>
+    ">Archivio personaggi</div>
   `;
 
   const filters = document.querySelector('.filters');
@@ -276,7 +275,7 @@ function updateCharacterArchive() {
   }
 }
 
-// FINESTRA DETTAGLI
+// SCHEDA DETTAGLI
 function createDetailsModal() {
   if ($('#figure-modal')) return;
 
@@ -451,6 +450,291 @@ function openDetails(index) {
   $('#figure-modal').style.display = 'block';
 }
 
+// CONVERTITORE YEN / EURO
+function createPriceCalculator() {
+  if ($('#price-calculator')) return;
+
+  const section = document.createElement('section');
+  section.id = 'price-calculator';
+
+  section.style.cssText = `
+    margin:18px 0;
+    padding:16px;
+    background:#191a1f;
+    color:#fff;
+    border:1px solid #383941;
+    border-radius:12px;
+  `;
+
+  section.innerHTML = `
+    <div style="
+      color:#d64b57;
+      font-size:11px;
+      font-weight:bold;
+      letter-spacing:2px;
+      margin-bottom:7px;
+    ">GRAND LINE FIGURES · STRUMENTI</div>
+
+    <h2 style="font-size:19px;margin:5px 0 8px">
+      Convertitore JPY → EUR
+    </h2>
+
+    <p style="font-size:12px;color:#aaa;line-height:1.5;margin:0 0 15px">
+      Calcola quanto ti costa realmente una figure acquistata in Giappone.
+    </p>
+
+    <div style="display:grid;gap:12px">
+
+      <label style="display:grid;gap:5px;font-size:13px">
+        Prezzo della figure (¥)
+        <input id="price-figure" type="number" min="0" step="1"
+          inputmode="decimal" placeholder="Es. 15000">
+      </label>
+
+      <label style="display:grid;gap:5px;font-size:13px">
+        Spedizione (¥)
+        <input id="price-shipping" type="number" min="0" step="1"
+          inputmode="decimal" placeholder="Es. 2500">
+      </label>
+
+      <label style="display:grid;gap:5px;font-size:13px">
+        Dogana, IVA e oneri (EUR)
+        <input id="price-customs" type="number" min="0" step="0.01"
+          inputmode="decimal" placeholder="Inserisci l'importo in euro">
+      </label>
+
+      <div style="
+        padding:12px;
+        background:#24252b;
+        border-radius:9px;
+      ">
+        <div style="font-size:12px;color:#aaa;margin-bottom:7px">
+          Cambio di riferimento: 1 JPY in EUR
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center">
+          <input id="fx-rate" type="number" min="0" step="0.0000001"
+            inputmode="decimal" placeholder="Aggiornamento..."
+            style="flex:1;min-width:0">
+
+          <button id="fx-refresh" type="button" style="
+            padding:10px;
+            border:0;
+            border-radius:8px;
+            background:#a51e2b;
+            color:white;
+            font-weight:bold;
+          ">AGGIORNA</button>
+        </div>
+
+        <div id="fx-status" style="
+          font-size:11px;
+          color:#aaa;
+          margin-top:8px;
+        ">Recupero del cambio...</div>
+      </div>
+
+      <div style="
+        background:#24252b;
+        padding:14px;
+        border-radius:9px;
+      ">
+        <div style="font-size:12px;color:#aaa">
+          Prezzo + spedizione convertiti
+        </div>
+
+        <div id="price-converted" style="
+          font-size:17px;
+          font-weight:bold;
+          margin:4px 0 12px;
+        ">—</div>
+
+        <div style="font-size:12px;color:#aaa">
+          Totale compresi dogana e oneri
+        </div>
+
+        <div id="price-total" style="
+          font-size:27px;
+          font-weight:bold;
+          color:#e35b68;
+          margin-top:5px;
+        ">—</div>
+      </div>
+
+      <button id="price-reset" type="button" style="
+        padding:11px;
+        border:1px solid #555;
+        border-radius:8px;
+        background:transparent;
+        color:white;
+      ">AZZERA CALCOLO</button>
+
+      <p style="
+        font-size:11px;
+        color:#999;
+        line-height:1.5;
+        margin:0;
+      ">
+        Il cambio è un tasso di riferimento e non include eventuali
+        commissioni bancarie. Inserisci manualmente dogana, IVA e
+        oneri applicati dal corriere: non sono calcolati automaticamente.
+        Fonte cambio: Frankfurter.
+      </p>
+    </div>
+  `;
+
+  const controls = $('#character-controls');
+
+  if (controls) {
+    controls.insertAdjacentElement('afterend', section);
+  } else {
+    document.querySelector('main')?.appendChild(section);
+  }
+
+  const saved = getSavedPriceSettings();
+
+  $('#price-figure').value = saved.figure || '';
+  $('#price-shipping').value = saved.shipping || '';
+  $('#price-customs').value = saved.customs || '';
+
+  if (saved.rate) {
+    $('#fx-rate').value = saved.rate;
+    manualFx = true;
+    $('#fx-status').textContent =
+      'Cambio salvato in precedenza. Puoi aggiornarlo.';
+  }
+
+  ['price-figure', 'price-shipping', 'price-customs'].forEach(id => {
+    $('#' + id).addEventListener('input', () => {
+      savePriceSettings();
+      calculatePrice();
+    });
+  });
+
+  $('#fx-rate').addEventListener('input', () => {
+    manualFx = true;
+    savePriceSettings();
+
+    $('#fx-status').textContent =
+      'Cambio inserito manualmente.';
+
+    calculatePrice();
+  });
+
+  $('#fx-refresh').onclick = () => {
+    fetchExchangeRate();
+  };
+
+  $('#price-reset').onclick = () => {
+    $('#price-figure').value = '';
+    $('#price-shipping').value = '';
+    $('#price-customs').value = '';
+
+    savePriceSettings();
+    calculatePrice();
+  };
+
+  calculatePrice();
+}
+
+function getSavedPriceSettings() {
+  try {
+    return JSON.parse(
+      localStorage.getItem('glf-price-settings') || '{}'
+    );
+  } catch {
+    return {};
+  }
+}
+
+function savePriceSettings() {
+  const settings = {
+    figure: $('#price-figure')?.value || '',
+    shipping: $('#price-shipping')?.value || '',
+    customs: $('#price-customs')?.value || '',
+    rate: $('#fx-rate')?.value || ''
+  };
+
+  localStorage.setItem(
+    'glf-price-settings',
+    JSON.stringify(settings)
+  );
+}
+
+function calculatePrice() {
+  if (!$('#price-total')) return;
+
+  const figure = Math.max(0, Number($('#price-figure').value) || 0);
+  const shipping = Math.max(0, Number($('#price-shipping').value) || 0);
+  const customs = Math.max(0, Number($('#price-customs').value) || 0);
+  const rate = Number($('#fx-rate').value);
+
+  if (!Number.isFinite(rate) || rate <= 0) {
+    $('#price-converted').textContent = 'Cambio non disponibile';
+    $('#price-total').textContent = '—';
+    return;
+  }
+
+  const converted = (figure + shipping) * rate;
+  const total = converted + customs;
+
+  $('#price-converted').textContent =
+    converted.toLocaleString('it-IT', {
+      style: 'currency',
+      currency: 'EUR'
+    });
+
+  $('#price-total').textContent =
+    total.toLocaleString('it-IT', {
+      style: 'currency',
+      currency: 'EUR'
+    });
+}
+
+async function fetchExchangeRate() {
+  const status = $('#fx-status');
+  const button = $('#fx-refresh');
+
+  if (!status || !button) return;
+
+  button.disabled = true;
+  button.textContent = '...';
+  status.textContent = 'Aggiornamento del cambio in corso...';
+
+  try {
+    const response = await fetch(
+      'https://api.frankfurter.dev/v2/rate/jpy/eur'
+    );
+
+    if (!response.ok) {
+      throw new Error('Cambio non disponibile');
+    }
+
+    const data = await response.json();
+
+    if (!data.rate || !Number.isFinite(Number(data.rate))) {
+      throw new Error('Tasso non valido');
+    }
+
+    manualFx = false;
+    $('#fx-rate').value = Number(data.rate).toFixed(7);
+
+    status.textContent =
+      `Cambio aggiornato: ${data.date} · Frankfurter`;
+
+    savePriceSettings();
+    calculatePrice();
+
+  } catch (error) {
+    status.textContent =
+      'Impossibile aggiornare il cambio. Puoi inserirlo manualmente.';
+
+  } finally {
+    button.disabled = false;
+    button.textContent = 'AGGIORNA';
+  }
+}
+
 // RENDER DEL FEED
 function render() {
   const q = $('#search').value.toLowerCase().trim();
@@ -619,7 +903,7 @@ function render() {
   });
 }
 
-// CARICAMENTO DATI
+// CARICAMENTO FEED
 async function load() {
   try {
     const r = await fetch('./data/feed.json?' + Date.now());
@@ -658,7 +942,7 @@ document.querySelectorAll('.tab').forEach(b => {
   };
 });
 
-// FILTRI ESISTENTI
+// FILTRI
 $('#search').oninput = render;
 $('#kind').onchange = render;
 $('#region').onchange = render;
@@ -669,7 +953,9 @@ $('#manufacturer').addEventListener('input', render);
 // AVVIO
 createCharacterControls();
 createDetailsModal();
+createPriceCalculator();
 load();
+fetchExchangeRate();
 
 // SERVICE WORKER
 if ('serviceWorker' in navigator) {
