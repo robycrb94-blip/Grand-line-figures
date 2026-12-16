@@ -37,20 +37,23 @@ function getManufacturer(item) {
     item.source || ''
   ].join(' ').toLowerCase();
 
-  // Figuarts è una voce distinta nel menu.
+  // Figuarts: linea di prodotti distinta nel menu.
   if (/s\.?h\.?\s*figuarts|figuarts(?:\s*zero)?/.test(text)) {
     return 'Figuarts';
   }
 
-  if (/banpresto|\bbp\b/.test(text)) {
+  // Banpresto, comprese le diciture giapponesi.
+  if (/banpresto|バンプレスト|バンプレくじ/.test(text)) {
     return 'Banpresto';
   }
 
-  if (/megahouse|mega\s*house|portrait\s*of\s*pirates|\bp\.?o\.?p\.?\b/.test(text)) {
+  // MegaHouse, comprese le diciture giapponesi.
+  if (/megahouse|mega\s*house|メガハウス|portrait\s*of\s*pirates|\bp\.?o\.?p\.?\b/.test(text)) {
     return 'MegaHouse';
   }
 
-  if (/\bbandai\b/.test(text)) {
+  // Bandai e Bandai Spirits.
+  if (/\bbandai\b|bandai spirits|バンダイ/.test(text)) {
     return 'Bandai';
   }
 
