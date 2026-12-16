@@ -37,22 +37,18 @@ function getManufacturer(item) {
     item.source || ''
   ].join(' ').toLowerCase();
 
-  // Figuarts: linea di prodotti distinta nel menu.
   if (/s\.?h\.?\s*figuarts|figuarts(?:\s*zero)?/.test(text)) {
     return 'Figuarts';
   }
 
-  // Banpresto, comprese le diciture giapponesi.
   if (/banpresto|バンプレスト|バンプレくじ/.test(text)) {
     return 'Banpresto';
   }
 
-  // MegaHouse, comprese le diciture giapponesi.
   if (/megahouse|mega\s*house|メガハウス|portrait\s*of\s*pirates|\bp\.?o\.?p\.?\b/.test(text)) {
     return 'MegaHouse';
   }
 
-  // Bandai e Bandai Spirits.
   if (/\bbandai\b|bandai spirits|バンダイ/.test(text)) {
     return 'Bandai';
   }
@@ -91,7 +87,10 @@ function render() {
   $('#count').textContent = all.length;
 
   $('#feed').innerHTML = arr.length
-    ? arr.map((x, index) => `
+    ? arr.map((x, index) => {
+      const producer = getManufacturer(x);
+
+      return `
       <article class="item">
 
         <a class="item-image-wrap"
@@ -115,6 +114,10 @@ function render() {
         <div class="topline">
           <span class="tag ${x.type === 'official' ? 'official' : (['leak','rumor'].includes(x.type) ? 'leak' : '')}">
             ${label(x.type)}
+          </span>
+
+          <span class="tag producer-tag">
+            ${esc(producer)}
           </span>
 
           <span class="tag">${esc(x.kind || 'Da classificare')}</span>
@@ -141,7 +144,7 @@ function render() {
         </div>
 
       </article>
-    `).join('')
+    `}).join('')
     : '<div class="empty">Nessuna segnalazione in questa sezione.</div>';
 
   document.querySelectorAll('[data-fav]').forEach(b => {
