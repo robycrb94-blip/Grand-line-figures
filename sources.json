@@ -1,9 +1,55 @@
+
 {
-  "note": "Fonti pubbliche consultate automaticamente. Le fonti commerciali segnalano prodotti e preordini pubblicati dai rivenditori, non annunci ufficiali dei produttori. Non vengono letti account privati né post social non accessibili.",
+  "note": "Fonti pubbliche consultate automaticamente. Il catalogo viene ampliato progressivamente con figure ufficiali e statue resin. Le fonti commerciali non vengono presentate come annunci ufficiali dei produttori.",
   "sources": [
     {
       "name": "ONE PIECE.com - Figure ufficiali",
       "url": "https://one-piece.com/figure/index.html",
+      "mode": "html",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone",
+      "path_contains": "/figure/"
+    },
+    {
+      "name": "ONE PIECE.com - P.O.P. storico",
+      "url": "https://one-piece.com/figure/index.html?category=pop_series&sort=asc",
+      "mode": "html",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone",
+      "path_contains": "/figure/"
+    },
+    {
+      "name": "ONE PIECE.com - S.H.Figuarts storico",
+      "url": "https://one-piece.com/figure/index.html?category=s_h_figuarts&sort=asc",
+      "mode": "html",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone",
+      "path_contains": "/figure/"
+    },
+    {
+      "name": "ONE PIECE.com - World Collectable storico",
+      "url": "https://one-piece.com/figure/index.html?category=world_collectable_figures&sort=asc",
+      "mode": "html",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone",
+      "path_contains": "/figure/"
+    },
+    {
+      "name": "ONE PIECE.com - Chozokei storico",
+      "url": "https://one-piece.com/figure/index.html?category=chozokei_damashii&sort=asc",
+      "mode": "html",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone",
+      "path_contains": "/figure/"
+    },
+    {
+      "name": "ONE PIECE.com - Archive Collection storico",
+      "url": "https://one-piece.com/figure/index.html?category=archive_collection_figures&sort=asc",
       "mode": "html",
       "type": "release",
       "kind": "Ufficiale",
