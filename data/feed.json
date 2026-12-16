@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-16T16:24:12.867251+00:00",
+  "updated_at": "2026-12-16T17:08:55.104925+00:00",
   "items": [
     {
       "id": "48cf2f640854200f45b3",
@@ -1651,6 +1651,18 @@
       "description": "",
       "url": "https://www.clubhousestatues.com/product/one-piece-dream-studio-demon-gunko/",
       "image_url": "https://www.clubhousestatues.com/wp-content/uploads/2026/12/4458eae7d0aca1522dd6b41a8484522d-1100x1543.jpg",
+      "published_at": null,
+      "source": "ClubHouse Statues - One Piece Resin",
+      "type": "release",
+      "kind": "Resin",
+      "region": "Internazionale"
+    },
+    {
+      "id": "d654dcd98b2a1dc92cf5",
+      "title": "Shirahoshi",
+      "description": "",
+      "url": "https://www.clubhousestatues.com/product/one-piece-hot-girls-studio-shirahoshi/",
+      "image_url": "https://www.clubhousestatues.com/wp-content/uploads/2026/12/85bf47fb614d558db21daee9181637e2-100x100.jpg",
       "published_at": null,
       "source": "ClubHouse Statues - One Piece Resin",
       "type": "release",
