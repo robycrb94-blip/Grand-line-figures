@@ -23,10 +23,22 @@ HEADERS = {
 IMAGE_OVERRIDES = {
     "https://one-piece.com/figure/83557/index.html":
         "https://en.megahobby.jp/cdn/shop/files/thumb_e9ca3a5f-f742-4f88-969f-25a3ab1169b2_300x300_crop_top.jpg?v=1791595900",
+
     "https://one-piece.com/figure/83806/index.html":
         "https://www.megahobby.jp/images/item/item_0000006226_wFPh4UjLRfav_01.jpg",
+
     "https://one-piece.com/figure/83675/index.html":
         "https://megahobby.jp/images/item/item_0000006182_Gm2t2ZsLvmse_01.jpg",
+
+    # Immagini controllate manualmente.
+    "https://one-piece.com/figure/82757/index.html":
+        "https://animenoseichi.com/files/productos/imagen_2026-09-18_123146554_1.png",
+
+    "https://www.clubhousestatues.com/product/one-piece-jacksdo-studio-king-broken-wings-ornament/":
+        "https://www.kaioland.com/wp-content/uploads/2026/12/One-Piece-Jacksdo-Studio-King-Broken-Wings-Ornament-scaled.avif",
+
+    "https://www.clubhousestatues.com/product/one-piece-as-studio-sanji-vinsmoke/":
+        "https://www.kaioland.com/wp-content/uploads/2026/11/One-Piece-AS-Studio-Sanji-Vinsmoke-Resin-Statue-1.avif",
 }
 
 PRODUCT_TERMS = (
@@ -376,7 +388,6 @@ def fetch_product_image(url):
         parser = ProductImageParser()
         parser.feed(html)
 
-        # Recupera anche immagini dichiarate nei dati strutturati.
         json_patterns = (
             r'"image"\s*:\s*"([^"]+)"',
             r'"image"\s*:\s*\[\s*"([^"]+)"',
@@ -387,7 +398,6 @@ def fetch_product_image(url):
             for match in re.finditer(pattern, html, re.IGNORECASE):
                 parser.add(match.group(1), 70, "structured data")
 
-        # Le immagini prodotto e Open Graph hanno priorità.
         candidates = sorted(
             parser.candidates,
             key=lambda item: item["score"],
@@ -628,7 +638,6 @@ def main():
                     item.get("url", "")
                 )
 
-                # Elimina dal feed le vecchie icone e i segnaposto.
                 item["image_url"] = valid_image_url(
                     item.get("image_url", "")
                 )
@@ -671,22 +680,16 @@ def main():
                 f"{type(error).__name__}: {error}"
             )
 
-    # Riprova a recuperare le immagini dalle schede prodotto.
-    # Per le fonti ufficiali controlla tutte le schede.
-    # Per Kaioland e ClubHouse controlla quelle senza immagine.
+    # Ricontrolla le pagine prodotto anche quando esiste già un'immagine:
+    # una URL valida può comunque puntare alla foto di un'altra figure.
     targets = [
         item for item in items.values()
         if (
             item.get("url", "").startswith("http")
             and (
                 "one piece.com" in item.get("source", "").lower()
-                or (
-                    not valid_image_url(item.get("image_url", ""))
-                    and (
-                        "kaioland" in item.get("source", "").lower()
-                        or "clubhouse statues" in item.get("source", "").lower()
-                    )
-                )
+                or "kaioland" in item.get("source", "").lower()
+                or "clubhouse statues" in item.get("source", "").lower()
             )
         )
     ]
