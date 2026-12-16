@@ -1,3 +1,4 @@
+
 import json
 import hashlib
 import re
@@ -13,87 +14,181 @@ from urllib.parse import urljoin, urlparse
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES_FILE = ROOT / "sources.json"
 FEED_FILE = ROOT / "data" / "feed.json"
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; GrandLineFigures/1.4)"}
+
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (compatible; GrandLineFigures/1.5)"
+}
 
 PRODUCT_TERMS = (
-    "figure", "figurine", "statue", "resin", "garage kit", "scale figure",
-    "banpresto", "megahouse", "portrait.of.pirates", "p.o.p", "ichiban kuji",
-    "masterlise", "grandline", "grand line", "s.h.figuarts", "figuarts",
-    "world collectable", "wcf", "nendoroid", "figuarts zero", "figure-rise",
-    "prize figure", "collectible figure", "collectible statue", "jimei palace",
-    "tsume", "prime 1", "one piece figure", "hyokufig", "look up", "るかっぷ",
+    "figure", "figurine", "statue", "resin",
+    "garage kit", "scale figure", "banpresto",
+    "megahouse", "portrait.of.pirates", "p.o.p",
+    "ichiban kuji", "masterlise", "grandline",
+    "grand line", "s.h.figuarts", "figuarts",
+    "world collectable", "wcf", "nendoroid",
+    "figuarts zero", "figure-rise", "prize figure",
+    "collectible figure", "collectible statue",
+    "jimei palace", "tsume", "prime 1",
+    "one piece figure", "hyokufig", "look up",
+    "るかっぷ",
 )
+
 EXCLUDE_TERMS = (
-    "trading card", "card game", "tcg", "mcdonald", "happy meal",
-    "spongebob", "sneaker", "apparel", "soundtrack", "episode",
-    "chapter", "manga sales", "box office", "movie review", "mobile game",
-    "video game", "theme park", "collaboration cafe", "café", "logo light",
+    "trading card", "card game", "tcg",
+    "mcdonald", "happy meal", "spongebob",
+    "sneaker", "apparel", "soundtrack",
+    "episode", "chapter", "manga sales",
+    "box office", "movie review", "mobile game",
+    "video game", "theme park",
+    "collaboration cafe", "café", "logo light",
 )
 
 
 def clean(value):
-    return " ".join(unescape(re.sub(r"<[^>]+>", " ", str(value or ""))).split())
+    return " ".join(
+        unescape(re.sub(r"<[^>]+>", " ", str(value or ""))).split()
+    )
 
 
 def parse_date(value):
     if not value:
         return None
+
     value = clean(value)
+
     try:
         dt = parsedate_to_datetime(value)
     except Exception:
         try:
-            dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            dt = datetime.fromisoformat(
+                value.replace("Z", "+00:00")
+            )
         except Exception:
             return None
+
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
+
     return dt.astimezone(timezone.utc).isoformat()
 
 
 def classify(title, fallback, link=""):
     text = (title + " " + link).lower()
-    if any(x in text for x in ("reissue", "re-release", "re release", "再販", "再生産", "再発売", "ristampa", "ristamp")):
+
+    if any(x in text for x in (
+        "reissue", "re-release", "re release",
+        "再販", "再生産", "再発売",
+        "ristampa", "ristamp"
+    )):
         return "reprint"
-    if any(x in text for x in ("pre-order", "preorder", "pre order", "reservations open", "予約開始", "予約受付", "preordine", "pre-ordine")):
+
+    if any(x in text for x in (
+        "pre-order", "preorder", "pre order",
+        "reservations open", "予約開始",
+        "予約受付", "preordine", "pre-ordine"
+    )):
         return "preorder"
-    if any(x in text for x in ("leak", "leaked", "リーク")):
+
+    if any(x in text for x in (
+        "leak", "leaked", "リーク"
+    )):
         return "leak"
-    if any(x in text for x in ("rumor", "rumour", "rumored", "噂")):
+
+    if any(x in text for x in (
+        "rumor", "rumour", "rumored", "噂"
+    )):
         return "rumor"
-    if any(x in text for x in ("coming", "arrives", "launches", "release", "debut", "発売", "登場")):
+
+    if any(x in text for x in (
+        "coming", "arrives", "launches",
+        "release", "debut", "発売", "登場"
+    )):
         return "release"
+
     return fallback
 
 
 def classify_kind(title, default, link=""):
     text = (title + " " + link).lower()
-    if any(x in text for x in ("resin", "garage kit", "jimei palace", "tsume", "prime 1", "statue", "resina", "garagekit")):
+
+    if any(x in text for x in (
+        "resin", "garage kit", "jimei palace",
+        "tsume", "prime 1", "statue",
+        "resina", "garagekit"
+    )):
         return "Resin"
+
     return default
 
 
 def is_relevant(source_name, title, link):
     title = clean(title)
+    lowered = title.lower()
     path = urlparse(link).path.lower().rstrip("/")
     name = source_name.lower()
+
+    # ONE PIECE.com: solo schede ufficiali delle figure
     if "one piece.com" in name:
-        return bool(re.search(r"/figure/\d+(?:/index\.html)?$", path))
+        return bool(
+            re.search(r"/figure/\d+(?:/index\.html)?$", path)
+        )
+
+    # Yasuee: solo articoli pertinenti alle figure
     if "yasuee" in name:
         parts = [p for p in path.split("/") if p]
+
         if len(parts) != 2 or parts[0] != "news":
             return False
-        lowered = title.lower()
-        return any(term in lowered or term.replace(" ", "-") in path for term in PRODUCT_TERMS) and not any(term in lowered for term in EXCLUDE_TERMS)
+
+        relevant = any(
+            term in lowered or term.replace(" ", "-") in path
+            for term in PRODUCT_TERMS
+        )
+
+        excluded = any(
+            term in lowered for term in EXCLUDE_TERMS
+        )
+
+        return relevant and not excluded
+
+    # Kaioland: esclusivamente prodotti One Piece
+    if "kaioland" in name:
+        is_one_piece = (
+            "one piece" in lowered
+            or "one-piece" in lowered
+            or "one-piece" in path
+        )
+
+        excluded = any(
+            term in lowered for term in EXCLUDE_TERMS
+        )
+
+        return is_one_piece and not excluded
+
+    # ClubHouse Statues: schede prodotto, non categorie
     if "clubhouse statues" in name:
-        # La categoria ClubHouse contiene nomi brevi senza le parole "figure/statue".
-        # Accettiamo solo schede prodotto interne, non pagine categoria o menu.
-        return "/product/" in path and len(title) >= 3 and not any(term in title.lower() for term in EXCLUDE_TERMS)
-    lowered = title.lower()
-    return any(term in lowered for term in PRODUCT_TERMS) and not any(term in lowered for term in EXCLUDE_TERMS)
+        return (
+            "/product/" in path
+            and len(title) >= 3
+            and not any(
+                term in lowered for term in EXCLUDE_TERMS
+            )
+        )
+
+    # Altre fonti: controllo generale
+    relevant = any(
+        term in lowered for term in PRODUCT_TERMS
+    )
+
+    excluded = any(
+        term in lowered for term in EXCLUDE_TERMS
+    )
+
+    return relevant and not excluded
 
 
 class LinkParser(HTMLParser):
+
     def __init__(self):
         super().__init__()
         self.links = []
@@ -102,8 +197,12 @@ class LinkParser(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag.lower() == "a":
             href = dict(attrs).get("href")
+
             if href:
-                self.current = {"href": href, "parts": []}
+                self.current = {
+                    "href": href,
+                    "parts": []
+                }
 
     def handle_data(self, data):
         if self.current is not None:
@@ -111,102 +210,280 @@ class LinkParser(HTMLParser):
 
     def handle_endtag(self, tag):
         if tag.lower() == "a" and self.current is not None:
-            title = clean(" ".join(self.current["parts"]))
+            title = clean(
+                " ".join(self.current["parts"])
+            )
+
             if title:
-                self.links.append((self.current["href"], title))
+                self.links.append(
+                    (self.current["href"], title)
+                )
+
             self.current = None
 
 
 def fetch_url(url):
-    request = urllib.request.Request(url, headers=HEADERS)
-    with urllib.request.urlopen(request, timeout=25) as response:
+    request = urllib.request.Request(
+        url,
+        headers=HEADERS
+    )
+
+    with urllib.request.urlopen(
+        request,
+        timeout=25
+    ) as response:
         return response.read()
 
 
 def make_item(source, title, link, description="", date=None):
     title = clean(title)[:220].strip()
+
     return {
-        "id": hashlib.sha256(link.encode("utf-8")).hexdigest()[:20],
+        "id": hashlib.sha256(
+            link.encode("utf-8")
+        ).hexdigest()[:20],
+
         "title": title,
         "description": clean(description)[:1000],
         "url": link,
         "published_at": parse_date(date),
         "source": source["name"],
-        "type": classify(title, source.get("type", "release"), link),
-        "kind": classify_kind(title, source.get("kind", "Ufficiale"), link),
-        "region": source.get("region", "Internazionale"),
+
+        "type": classify(
+            title,
+            source.get("type", "release"),
+            link
+        ),
+
+        "kind": classify_kind(
+            title,
+            source.get("kind", "Ufficiale"),
+            link
+        ),
+
+        "region": source.get(
+            "region",
+            "Internazionale"
+        ),
     }
 
 
 def read_feed(source):
-    root = ET.fromstring(fetch_url(source["url"]))
+    root = ET.fromstring(
+        fetch_url(source["url"])
+    )
+
     results = []
+
     for element in root.iter():
-        if element.tag.split("}")[-1] not in ("item", "entry"):
+
+        if element.tag.split("}")[-1] not in (
+            "item", "entry"
+        ):
             continue
-        title = link = description = date = ""
+
+        title = ""
+        link = ""
+        description = ""
+        date = ""
+
         for child in element:
             name = child.tag.split("}")[-1]
+
             if name == "title" and child.text:
                 title = clean(child.text)
+
             elif name == "link":
-                link = child.attrib.get("href") or (child.text or "").strip()
-            elif name in ("description", "summary", "content", "encoded") and child.text:
+                link = (
+                    child.attrib.get("href")
+                    or (child.text or "").strip()
+                )
+
+            elif name in (
+                "description", "summary",
+                "content", "encoded"
+            ) and child.text:
                 description = clean(child.text)
-            elif name in ("pubDate", "published", "updated", "date") and child.text:
+
+            elif name in (
+                "pubDate", "published",
+                "updated", "date"
+            ) and child.text:
                 date = child.text
+
         if title and link:
             link = urljoin(source["url"], link)
-            if is_relevant(source["name"], title, link):
-                results.append(make_item(source, title, link, description, date))
+
+            if is_relevant(
+                source["name"], title, link
+            ):
+                results.append(
+                    make_item(
+                        source,
+                        title,
+                        link,
+                        description,
+                        date
+                    )
+                )
+
     return results
 
 
 def read_html(source):
-    raw = fetch_url(source["url"]).decode("utf-8", errors="replace")
+    raw = fetch_url(
+        source["url"]
+    ).decode("utf-8", errors="replace")
+
     parser = LinkParser()
     parser.feed(raw)
+
     results = []
-    base_host = urlparse(source["url"]).netloc
+    base_host = urlparse(
+        source["url"]
+    ).netloc
+
     for href, title in parser.links:
         link = urljoin(source["url"], href)
         parsed = urlparse(link)
-        if parsed.scheme not in ("http", "https") or parsed.netloc != base_host:
+
+        if parsed.scheme not in ("http", "https"):
             continue
-        if source.get("path_contains") and source["path_contains"] not in parsed.path:
+
+        if parsed.netloc != base_host:
             continue
-        if len(title) < 3 or not is_relevant(source["name"], title, link):
+
+        if (
+            source.get("path_contains")
+            and source["path_contains"] not in parsed.path
+        ):
             continue
-        results.append(make_item(source, title, link))
-    return list({item["url"]: item for item in results}.values())
+
+        if len(title) < 3:
+            continue
+
+        if not is_relevant(
+            source["name"], title, link
+        ):
+            continue
+
+        results.append(
+            make_item(source, title, link)
+        )
+
+    return list({
+        item["url"]: item
+        for item in results
+    }.values())
 
 
 def main():
-    config = json.loads(SOURCES_FILE.read_text(encoding="utf-8"))
+    config = json.loads(
+        SOURCES_FILE.read_text(encoding="utf-8")
+    )
+
     items = {}
+
+    # Recupera l'archivio precedente,
+    # mantenendo solo gli elementi ancora pertinenti.
     if FEED_FILE.exists():
         try:
-            old = json.loads(FEED_FILE.read_text(encoding="utf-8"))
+            old = json.loads(
+                FEED_FILE.read_text(encoding="utf-8")
+            )
+
             for item in old.get("items", []):
-                if item.get("id") and is_relevant(item.get("source", ""), item.get("title", ""), item.get("url", "")):
-                    item["type"] = classify(item.get("title", ""), item.get("type", "release"), item.get("url", ""))
-                    item["kind"] = classify_kind(item.get("title", ""), item.get("kind", "Ufficiale"), item.get("url", ""))
-                    items[item["id"]] = item
-        except (json.JSONDecodeError, OSError, TypeError):
+
+                if not item.get("id"):
+                    continue
+
+                if not is_relevant(
+                    item.get("source", ""),
+                    item.get("title", ""),
+                    item.get("url", "")
+                ):
+                    continue
+
+                item["type"] = classify(
+                    item.get("title", ""),
+                    item.get("type", "release"),
+                    item.get("url", "")
+                )
+
+                item["kind"] = classify_kind(
+                    item.get("title", ""),
+                    item.get("kind", "Ufficiale"),
+                    item.get("url", "")
+                )
+
+                items[item["id"]] = item
+
+        except (
+            json.JSONDecodeError,
+            OSError,
+            TypeError
+        ):
             pass
+
+    # Scansione delle fonti configurate
     for source in config.get("sources", []):
+
         try:
-            found = read_html(source) if source.get("mode") == "html" else read_feed(source)
+            if source.get("mode") == "html":
+                found = read_html(source)
+            else:
+                found = read_feed(source)
+
             for item in found:
                 items[item["id"]] = item
-            print(f"OK: {source['name']} - {len(found)} prodotti pertinenti")
+
+            print(
+                f"OK: {source['name']} - "
+                f"{len(found)} prodotti pertinenti"
+            )
+
         except Exception as error:
-            print(f"ERRORE: {source.get('name', 'Fonte')}: {type(error).__name__}: {error}")
-    ordered = sorted(items.values(), key=lambda item: item.get("published_at") or "", reverse=True)
-    output = {"updated_at": datetime.now(timezone.utc).isoformat(), "items": ordered[:1000]}
-    FEED_FILE.parent.mkdir(parents=True, exist_ok=True)
-    FEED_FILE.write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"Archivio aggiornato: {len(output['items'])} prodotti pertinenti")
+            print(
+                f"ERRORE: "
+                f"{source.get('name', 'Fonte')}: "
+                f"{type(error).__name__}: {error}"
+            )
+
+    # Ordinamento e salvataggio
+    ordered = sorted(
+        items.values(),
+        key=lambda item: (
+            item.get("published_at") or ""
+        ),
+        reverse=True
+    )
+
+    output = {
+        "updated_at": datetime.now(
+            timezone.utc
+        ).isoformat(),
+
+        "items": ordered[:1000]
+    }
+
+    FEED_FILE.parent.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    FEED_FILE.write_text(
+        json.dumps(
+            output,
+            ensure_ascii=False,
+            indent=2
+        ),
+        encoding="utf-8"
+    )
+
+    print(
+        f"Archivio aggiornato: "
+        f"{len(output['items'])} prodotti pertinenti"
+    )
 
 
 if __name__ == "__main__":
