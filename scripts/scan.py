@@ -16,7 +16,7 @@ SOURCES_FILE = ROOT / "sources.json"
 FEED_FILE = ROOT / "data" / "feed.json"
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; GrandLineFigures/1.5)"
+    "User-Agent": "Mozilla/5.0 (compatible; GrandLineFigures/1.6)"
 }
 
 PRODUCT_TERMS = (
@@ -48,6 +48,51 @@ def clean(value):
     return " ".join(
         unescape(re.sub(r"<[^>]+>", " ", str(value or ""))).split()
     )
+
+
+def valid_image_url(url, base_url=""):
+    if not url:
+        return ""
+
+    url = url.strip()
+
+    if url.startswith("//"):
+        url = "https:" + url
+    elif base_url:
+        url = urljoin(base_url, url)
+
+    try:
+        parsed = urlparse(url)
+
+        if parsed.scheme in ("http", "https") and parsed.netloc:
+            return url
+    except Exception:
+        pass
+
+    return ""
+
+
+def extract_image_from_html(html, base_url=""):
+    if not html:
+        return ""
+
+    patterns = (
+        r'<img[^>]+(?:data-src|data-original|data-lazy-src)=["\']([^"\']+)',
+        r'<img[^>]+src=["\']([^"\']+)',
+        r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)',
+        r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']',
+    )
+
+    for pattern in patterns:
+        match = re.search(pattern, html, re.IGNORECASE)
+
+        if match:
+            image = valid_image_url(match.group(1), base_url)
+
+            if image:
+                return image
+
+    return ""
 
 
 def parse_date(value):
@@ -127,13 +172,11 @@ def is_relevant(source_name, title, link):
     path = urlparse(link).path.lower().rstrip("/")
     name = source_name.lower()
 
-    # ONE PIECE.com: solo schede ufficiali delle figure
     if "one piece.com" in name:
         return bool(
             re.search(r"/figure/\d+(?:/index\.html)?$", path)
         )
 
-    # Yasuee: solo articoli pertinenti alle figure
     if "yasuee" in name:
         parts = [p for p in path.split("/") if p]
 
@@ -151,7 +194,6 @@ def is_relevant(source_name, title, link):
 
         return relevant and not excluded
 
-    # Kaioland: esclusivamente prodotti One Piece
     if "kaioland" in name:
         is_one_piece = (
             "one piece" in lowered
@@ -165,7 +207,6 @@ def is_relevant(source_name, title, link):
 
         return is_one_piece and not excluded
 
-    # ClubHouse Statues: schede prodotto, non categorie
     if "clubhouse statues" in name:
         return (
             "/product/" in path
@@ -175,7 +216,6 @@ def is_relevant(source_name, title, link):
             )
         )
 
-    # Altre fonti: controllo generale
     relevant = any(
         term in lowered for term in PRODUCT_TERMS
     )
@@ -195,14 +235,29 @@ class LinkParser(HTMLParser):
         self.current = None
 
     def handle_starttag(self, tag, attrs):
-        if tag.lower() == "a":
-            href = dict(attrs).get("href")
+        attrs = dict(attrs)
 
-            if href:
+        if tag.lower() == "a":
+            href = attrs.get("href")
+
+            if href and self.current is None:
                 self.current = {
                     "href": href,
-                    "parts": []
+                    "parts": [],
+                    "image": ""
                 }
+
+        elif tag.lower() == "img" and self.current is not None:
+            image = (
+                attrs.get("data-src")
+                or attrs.get("data-original")
+                or attrs.get("data-lazy-src")
+                or attrs.get("src")
+                or ""
+            )
+
+            if image and not self.current["image"]:
+                self.current["image"] = image
 
     def handle_data(self, data):
         if self.current is not None:
@@ -215,9 +270,11 @@ class LinkParser(HTMLParser):
             )
 
             if title:
-                self.links.append(
-                    (self.current["href"], title)
-                )
+                self.links.append((
+                    self.current["href"],
+                    title,
+                    self.current["image"]
+                ))
 
             self.current = None
 
@@ -235,7 +292,14 @@ def fetch_url(url):
         return response.read()
 
 
-def make_item(source, title, link, description="", date=None):
+def make_item(
+    source,
+    title,
+    link,
+    description="",
+    date=None,
+    image_url=""
+):
     title = clean(title)[:220].strip()
 
     return {
@@ -246,6 +310,7 @@ def make_item(source, title, link, description="", date=None):
         "title": title,
         "description": clean(description)[:1000],
         "url": link,
+        "image_url": valid_image_url(image_url, link),
         "published_at": parse_date(date),
         "source": source["name"],
 
@@ -285,7 +350,9 @@ def read_feed(source):
         title = ""
         link = ""
         description = ""
+        raw_description = ""
         date = ""
+        image_url = ""
 
         for child in element:
             name = child.tag.split("}")[-1]
@@ -302,8 +369,13 @@ def read_feed(source):
             elif name in (
                 "description", "summary",
                 "content", "encoded"
-            ) and child.text:
-                description = clean(child.text)
+            ):
+                raw_description += (
+                    ET.tostring(child, encoding="unicode")
+                )
+
+                if child.text:
+                    description = clean(child.text)
 
             elif name in (
                 "pubDate", "published",
@@ -311,21 +383,51 @@ def read_feed(source):
             ) and child.text:
                 date = child.text
 
-        if title and link:
-            link = urljoin(source["url"], link)
-
-            if is_relevant(
-                source["name"], title, link
+            elif name in (
+                "thumbnail", "content"
             ):
-                results.append(
-                    make_item(
-                        source,
-                        title,
-                        link,
-                        description,
-                        date
-                    )
+                image_url = (
+                    child.attrib.get("url")
+                    or image_url
                 )
+
+            elif name == "enclosure":
+                media_type = child.attrib.get("type", "")
+
+                if media_type.startswith("image/"):
+                    image_url = child.attrib.get("url", "")
+
+        # Cerca immagini nei tag media RSS e Atom
+        for child in element.iter():
+            name = child.tag.split("}")[-1]
+
+            if name in ("thumbnail", "content"):
+                candidate = child.attrib.get("url", "")
+
+                if candidate and not image_url:
+                    image_url = candidate
+
+        link = urljoin(source["url"], link)
+
+        if not image_url:
+            image_url = extract_image_from_html(
+                raw_description,
+                link
+            )
+
+        if title and link and is_relevant(
+            source["name"], title, link
+        ):
+            results.append(
+                make_item(
+                    source,
+                    title,
+                    link,
+                    description,
+                    date,
+                    image_url
+                )
+            )
 
     return results
 
@@ -339,11 +441,12 @@ def read_html(source):
     parser.feed(raw)
 
     results = []
+
     base_host = urlparse(
         source["url"]
     ).netloc
 
-    for href, title in parser.links:
+    for href, title, image_url in parser.links:
         link = urljoin(source["url"], href)
         parsed = urlparse(link)
 
@@ -368,7 +471,12 @@ def read_html(source):
             continue
 
         results.append(
-            make_item(source, title, link)
+            make_item(
+                source,
+                title,
+                link,
+                image_url=valid_image_url(image_url, source["url"])
+            )
         )
 
     return list({
@@ -384,8 +492,6 @@ def main():
 
     items = {}
 
-    # Recupera l'archivio precedente,
-    # mantenendo solo gli elementi ancora pertinenti.
     if FEED_FILE.exists():
         try:
             old = json.loads(
@@ -416,6 +522,7 @@ def main():
                     item.get("url", "")
                 )
 
+                item.setdefault("image_url", "")
                 items[item["id"]] = item
 
         except (
@@ -425,7 +532,6 @@ def main():
         ):
             pass
 
-    # Scansione delle fonti configurate
     for source in config.get("sources", []):
 
         try:
@@ -439,7 +545,8 @@ def main():
 
             print(
                 f"OK: {source['name']} - "
-                f"{len(found)} prodotti pertinenti"
+                f"{len(found)} prodotti pertinenti, "
+                f"{sum(bool(x.get('image_url')) for x in found)} con immagine"
             )
 
         except Exception as error:
@@ -449,7 +556,6 @@ def main():
                 f"{type(error).__name__}: {error}"
             )
 
-    # Ordinamento e salvataggio
     ordered = sorted(
         items.values(),
         key=lambda item: (
@@ -480,11 +586,21 @@ def main():
         encoding="utf-8"
     )
 
+    image_count = sum(
+        bool(item.get("image_url"))
+        for item in output["items"]
+    )
+
     print(
         f"Archivio aggiornato: "
         f"{len(output['items'])} prodotti pertinenti"
     )
 
+    print(
+        f"Prodotti con anteprima: {image_count}"
+    )
+
 
 if __name__ == "__main__":
     main()
+
