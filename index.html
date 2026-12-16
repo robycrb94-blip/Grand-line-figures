@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#101114">
-  <meta name="description" content="Radar One Piece per figure, statue, preordini e leak.">
+  <meta name="description" content="Radar e archivio One Piece per figure, statue, preordini e collezione personale.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="menu.css">
@@ -13,19 +13,13 @@
 </head>
 <body>
   <header>
-    <button id="menu-toggle" class="menu-toggle" type="button"
-      aria-label="Apri menu" aria-expanded="false">
+    <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Apri menu" aria-expanded="false">
       <span></span><span></span><span></span>
     </button>
-
     <div class="brand">
       <span class="mark">GL</span>
-      <div>
-        <b>GRAND LINE FIGURES</b>
-        <small>ONE PIECE COLLECTOR RADAR</small>
-      </div>
+      <div><b>GRAND LINE FIGURES</b><small>ONE PIECE COLLECTOR RADAR</small></div>
     </div>
-
     <button id="install" hidden>Installa</button>
   </header>
 
@@ -50,39 +44,19 @@
 
     <section class="filters">
       <input id="search" placeholder="Cerca personaggio, produttore…">
-
-      <select id="kind">
-        <option value="all">Tutte le tipologie</option>
-        <option>Ufficiale</option>
-        <option>Resin</option>
-      </select>
-
-      <select id="region">
-        <option value="all">Tutto il mondo</option>
-        <option>Giappone</option>
-        <option>Internazionale</option>
-      </select>
-
+      <select id="kind"><option value="all">Tutte le tipologie</option><option>Ufficiale</option><option>Resin</option></select>
+      <select id="region"><option value="all">Tutto il mondo</option><option>Giappone</option><option>Internazionale</option></select>
       <select id="manufacturer">
-        <option value="all">Tutti i produttori</option>
-        <option value="Bandai">Bandai</option>
-        <option value="Banpresto">Banpresto</option>
-        <option value="MegaHouse">MegaHouse</option>
-        <option value="Figuarts">Figuarts</option>
+        <option value="all">Tutti i produttori</option><option value="Bandai">Bandai</option><option value="Banpresto">Banpresto</option><option value="MegaHouse">MegaHouse</option><option value="Figuarts">Figuarts</option>
       </select>
     </section>
-
     <div id="status" class="status">Caricamento archivio…</div>
     <section id="feed" class="feed"></section>
-
-    <p class="foot">
-      Le indiscrezioni sono sempre separate dalle conferme ufficiali.
-      L'archivio si aggiorna quando il workflow GitHub termina
-      la scansione delle fonti configurate.
-    </p>
+    <p class="foot">Le indiscrezioni sono sempre separate dalle conferme ufficiali. L'archivio si aggiorna quando il workflow GitHub termina la scansione delle fonti configurate.</p>
   </main>
 
   <script src="app.js"></script>
   <script src="navigation.js"></script>
+  <script src="catalog.js"></script>
 </body>
 </html>
