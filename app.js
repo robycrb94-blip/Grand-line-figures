@@ -3,6 +3,7 @@ const $ = s => document.querySelector(s);
 
 let all = [];
 let tab = 'news';
+let archiveStatus = 'Caricamento archivio…';
 
 let favorites = new Set(
   JSON.parse(localStorage.getItem('glf-favs') || '[]')
@@ -17,14 +18,12 @@ async function load() {
     const j = await r.json();
     all = j.items || [];
 
-    $('#status').textContent =
+    archiveStatus =
       `Archivio aggiornato: ${j.updated_at ? new Date(j.updated_at).toLocaleString('it-IT') : 'data non disponibile'} · ${all.length} segnalazioni`;
 
   } catch (e) {
     all = [];
-
-    $('#status').textContent =
-      'Archivio non ancora pubblicato: controlla le fonti RSS.';
+    archiveStatus = 'Archivio non ancora pubblicato: controlla le fonti RSS.';
   }
 
   render();
@@ -37,19 +36,23 @@ function getManufacturer(item) {
     item.source || ''
   ].join(' ').toLowerCase();
 
-  if (/s\.?h\.?\s*figuarts|figuarts(?:\s*zero)?/.test(text)) {
+  if (/s\.?\s*h\.?\s*figuarts|figuarts|フィギュアーツ/.test(text)) {
     return 'Figuarts';
   }
 
-  if (/banpresto|バンプレスト|バンプレくじ/.test(text)) {
+  if (/banpresto|バンプレスト|バンプレくじ|バンプレ/.test(text)) {
     return 'Banpresto';
   }
 
-  if (/megahouse|mega\s*house|メガハウス|portrait\s*of\s*pirates|\bp\.?o\.?p\.?\b/.test(text)) {
+  if (
+    /megahouse|mega\s*house|メガハウス|portrait[\s.]*of[\s.]*pirates|p\.?\s*o\.?\s*p\.?/.test(text)
+  ) {
     return 'MegaHouse';
   }
 
-  if (/\bbandai\b|bandai spirits|バンダイ/.test(text)) {
+  if (
+    /\bbandai\b|bandai spirits|バンダイ/.test(text)
+  ) {
     return 'Bandai';
   }
 
@@ -57,7 +60,7 @@ function getManufacturer(item) {
 }
 
 function render() {
-  const q = $('#search').value.toLowerCase();
+  const q = $('#search').value.toLowerCase().trim();
   const kind = $('#kind').value;
   const region = $('#region').value;
   const manufacturer = $('#manufacturer').value;
@@ -69,6 +72,7 @@ function render() {
     if (tab === 'news' && leak) return false;
     if (tab === 'preorders' && x.type !== 'preorder') return false;
     if (tab === 'favorites' && !favorites.has(x.id)) return false;
+
     if (kind !== 'all' && x.kind !== kind) return false;
     if (region !== 'all' && x.region !== region) return false;
 
@@ -78,13 +82,19 @@ function render() {
     ) return false;
 
     return (
-      x.title + ' ' +
+      (x.title || '') + ' ' +
       (x.description || '') + ' ' +
       (x.source || '')
     ).toLowerCase().includes(q);
   });
 
-  $('#count').textContent = all.length;
+  $('#count').textContent = arr.length;
+
+  $('#status').textContent =
+    archiveStatus +
+    ' · Produttore: ' +
+    (manufacturer === 'all' ? 'Tutti' : manufacturer) +
+    ' · Risultati: ' + arr.length;
 
   $('#feed').innerHTML = arr.length
     ? arr.map((x, index) => {
@@ -222,7 +232,9 @@ document.querySelectorAll('.tab').forEach(b => {
 $('#search').oninput = render;
 $('#kind').onchange = render;
 $('#region').onchange = render;
-$('#manufacturer').onchange = render;
+
+$('#manufacturer').addEventListener('change', render);
+$('#manufacturer').addEventListener('input', render);
 
 load();
 
