@@ -10,7 +10,7 @@ let favorites = new Set(
   JSON.parse(localStorage.getItem('glf-favs') || '[]')
 );
 
-// Personaggi riconosciuti nei titoli inglesi e giapponesi
+// PERSONAGGI
 const CHARACTERS = [
   { name: 'Luffy', patterns: [/luffy/i, /ルフィ/, /モンキー・?D・?ルフィ/i] },
   { name: 'Zoro', patterns: [/zoro/i, /ゾロ/, /ロロノア・?ゾロ/] },
@@ -38,7 +38,7 @@ const CHARACTERS = [
   { name: 'Yamato', patterns: [/\byamato\b/i, /ヤマト/] },
   { name: 'Garp', patterns: [/\bgarp\b/i, /ガープ/] },
   { name: 'Akainu', patterns: [/akainu/i, /赤犬/, /サカズキ/] },
-  { name: 'Aokiji', patterns [/aokiji/i, /青キジ/, /クザン/] },
+  { name: 'Aokiji', patterns: [/aokiji/i, /青キジ/, /クザン/] },
   { name: 'Kizaru', patterns: [/kizaru/i, /黄猿/, /ボルサリーノ/] },
   { name: 'Vegapunk', patterns: [/vegapunk/i, /ベガパンク/] },
   { name: 'Perona', patterns: [/perona/i, /ペローナ/] },
@@ -82,6 +82,7 @@ function getCharacter(item) {
   return '';
 }
 
+// PRODUTTORI
 function getManufacturer(item) {
   const text = getText(item).toLowerCase();
 
@@ -93,9 +94,7 @@ function getManufacturer(item) {
     return 'Banpresto';
   }
 
-  if (
-    /megahouse|mega\s*house|メガハウス|portrait[\s.]*of[\s.]*pirates|p\.?\s*o\.?\s*p\.?/.test(text)
-  ) {
+  if (/megahouse|mega\s*house|メガハウス|portrait[\s.]*of[\s.]*pirates|p\.?\s*o\.?\s*p\.?/.test(text)) {
     return 'MegaHouse';
   }
 
@@ -106,6 +105,7 @@ function getManufacturer(item) {
   return 'Altro';
 }
 
+// LINEA DELLA FIGURE
 function getLine(item) {
   const text = getText(item).toLowerCase();
 
@@ -130,6 +130,7 @@ function getLine(item) {
   return 'Non identificata';
 }
 
+// DATA DI USCITA, SE PRESENTE NEL TITOLO
 function getRelease(item) {
   const text = getText(item);
 
@@ -148,6 +149,7 @@ function getRelease(item) {
   return 'Non disponibile dalla fonte';
 }
 
+// IMMAGINI
 function validImage(url) {
   try {
     const u = new URL(url);
@@ -164,6 +166,7 @@ function validImage(url) {
   }
 }
 
+// FUNZIONI DI SUPPORTO
 function label(t) {
   return ({
     official: 'UFFICIALE',
@@ -197,7 +200,7 @@ function safeUrl(u) {
   }
 }
 
-// Crea i nuovi controlli senza modificare index.html
+// CAMPI RICERCA E ARCHIVIO PERSONAGGI
 function createCharacterControls() {
   if ($('#character-controls')) return;
 
@@ -273,7 +276,7 @@ function updateCharacterArchive() {
   }
 }
 
-// Finestra dettagli della figure
+// FINESTRA DETTAGLI
 function createDetailsModal() {
   if ($('#figure-modal')) return;
 
@@ -333,6 +336,29 @@ function closeDetails() {
   const modal = $('#figure-modal');
 
   if (modal) modal.style.display = 'none';
+}
+
+function detailField(name, value) {
+  return `
+    <div style="
+      background:#24252b;
+      padding:11px;
+      border-radius:9px;
+      min-width:0;
+    ">
+      <div style="
+        color:#999;
+        font-size:11px;
+        margin-bottom:6px;
+      ">${esc(name)}</div>
+
+      <div style="
+        font-size:13px;
+        font-weight:bold;
+        overflow-wrap:anywhere;
+      ">${esc(value)}</div>
+    </div>
+  `;
 }
 
 function openDetails(index) {
@@ -425,29 +451,7 @@ function openDetails(index) {
   $('#figure-modal').style.display = 'block';
 }
 
-function detailField(name, value) {
-  return `
-    <div style="
-      background:#24252b;
-      padding:11px;
-      border-radius:9px;
-      min-width:0;
-    ">
-      <div style="
-        color:#999;
-        font-size:11px;
-        margin-bottom:6px;
-      ">${esc(name)}</div>
-
-      <div style="
-        font-size:13px;
-        font-weight:bold;
-        overflow-wrap:anywhere;
-      ">${esc(value)}</div>
-    </div>
-  `;
-}
-
+// RENDER DEL FEED
 function render() {
   const q = $('#search').value.toLowerCase().trim();
   const kind = $('#kind').value;
@@ -474,15 +478,16 @@ function render() {
 
     const character = getCharacter(x);
 
-    if (
-      selectedCharacter &&
-      character !== selectedCharacter
-    ) return false;
+    if (selectedCharacter && character !== selectedCharacter) {
+      return false;
+    }
 
     if (
       characterQuery &&
       !character.toLowerCase().includes(characterQuery)
-    ) return false;
+    ) {
+      return false;
+    }
 
     return (
       (x.title || '') + ' ' +
@@ -614,6 +619,7 @@ function render() {
   });
 }
 
+// CARICAMENTO DATI
 async function load() {
   try {
     const r = await fetch('./data/feed.json?' + Date.now());
@@ -640,7 +646,7 @@ async function load() {
   render();
 }
 
-// Filtri e navigazione
+// NAVIGAZIONE
 document.querySelectorAll('.tab').forEach(b => {
   b.onclick = () => {
     document.querySelector('.tab.active')?.classList.remove('active');
@@ -652,6 +658,7 @@ document.querySelectorAll('.tab').forEach(b => {
   };
 });
 
+// FILTRI ESISTENTI
 $('#search').oninput = render;
 $('#kind').onchange = render;
 $('#region').onchange = render;
@@ -659,16 +666,17 @@ $('#region').onchange = render;
 $('#manufacturer').addEventListener('change', render);
 $('#manufacturer').addEventListener('input', render);
 
-// Avvio
+// AVVIO
 createCharacterControls();
 createDetailsModal();
 load();
 
+// SERVICE WORKER
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js');
 }
 
-// Installazione PWA
+// INSTALLAZIONE PWA
 let deferred;
 
 window.addEventListener('beforeinstallprompt', e => {
