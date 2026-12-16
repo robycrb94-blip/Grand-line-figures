@@ -1,9 +1,9 @@
 
 {
-  "note": "Fonti pubbliche consultate automaticamente. Il catalogo viene ampliato progressivamente con figure ufficiali e statue resin. Le fonti commerciali non vengono presentate come annunci ufficiali dei produttori.",
+  "note": "ONE PIECE.com viene utilizzato solo per individuare schede e informazioni: le sue immagini sono disattivate perché alcune URL hanno restituito foto di personaggi errati. Le immagini del catalogo vengono assegnate solo da fonti alternative verificate o da associazioni manuali. Le fonti commerciali non vengono presentate come annunci ufficiali dei produttori.",
   "sources": [
     {
-      "name": "ONE PIECE.com - Figure ufficiali",
+      "name": "ONE PIECE.com - Figure ufficiali (solo dati, immagini disattivate)",
       "url": "https://one-piece.com/figure/index.html",
       "mode": "html",
       "type": "release",
@@ -12,7 +12,7 @@
       "path_contains": "/figure/"
     },
     {
-      "name": "ONE PIECE.com - P.O.P. storico",
+      "name": "ONE PIECE.com - P.O.P. storico (solo dati, immagini disattivate)",
       "url": "https://one-piece.com/figure/index.html?category=pop_series&sort=asc",
       "mode": "html",
       "type": "release",
@@ -21,7 +21,7 @@
       "path_contains": "/figure/"
     },
     {
-      "name": "ONE PIECE.com - S.H.Figuarts storico",
+      "name": "ONE PIECE.com - S.H.Figuarts storico (solo dati, immagini disattivate)",
       "url": "https://one-piece.com/figure/index.html?category=s_h_figuarts&sort=asc",
       "mode": "html",
       "type": "release",
@@ -30,7 +30,7 @@
       "path_contains": "/figure/"
     },
     {
-      "name": "ONE PIECE.com - World Collectable storico",
+      "name": "ONE PIECE.com - World Collectable storico (solo dati, immagini disattivate)",
       "url": "https://one-piece.com/figure/index.html?category=world_collectable_figures&sort=asc",
       "mode": "html",
       "type": "release",
@@ -39,7 +39,7 @@
       "path_contains": "/figure/"
     },
     {
-      "name": "ONE PIECE.com - Chozokei storico",
+      "name": "ONE PIECE.com - Chozokei storico (solo dati, immagini disattivate)",
       "url": "https://one-piece.com/figure/index.html?category=chozokei_damashii&sort=asc",
       "mode": "html",
       "type": "release",
@@ -48,7 +48,7 @@
       "path_contains": "/figure/"
     },
     {
-      "name": "ONE PIECE.com - Archive Collection storico",
+      "name": "ONE PIECE.com - Archive Collection storico (solo dati, immagini disattivate)",
       "url": "https://one-piece.com/figure/index.html?category=archive_collection_figures&sort=asc",
       "mode": "html",
       "type": "release",
