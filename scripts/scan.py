@@ -39,6 +39,10 @@ IMAGE_OVERRIDES = {
 
     "https://www.clubhousestatues.com/product/one-piece-as-studio-sanji-vinsmoke/":
         "https://www.kaioland.com/wp-content/uploads/2026/11/One-Piece-AS-Studio-Sanji-Vinsmoke-Resin-Statue-1.avif",
+
+    # JacksDo - Onigashima Base Scene.
+    "https://www.clubhousestatues.com/product/one-piece-jacksdo-studio-onigashima-base-scene/":
+        "https://ssl.images-ssl-mars.com/73123/2022/02/12/8/3/8359ecffc0c7c8b3.jpg",
 }
 
 PRODUCT_TERMS = (
@@ -317,13 +321,13 @@ class ProductImageParser(HTMLParser):
             value = attrs.get("content", "")
 
             if key in ("og:image", "og:image:url"):
-                self.add(value, 100, "og image")
+                self.add(value, 25, "og image")
 
             elif key in ("twitter:image", "twitter:image:src"):
-                self.add(value, 90, "twitter image")
+                self.add(value, 20, "twitter image")
 
             elif key == "image":
-                self.add(value, 75, "metadata image")
+                self.add(value, 25, "metadata image")
 
         if tag.lower() not in ("img", "source"):
             return
@@ -357,6 +361,8 @@ class ProductImageParser(HTMLParser):
             "product-gallery",
             "attachment-woocommerce_single",
             "mainvisual",
+            "woocommerce-product-gallery__image",
+            "product-main-image",
             "item_main",
             "item-image",
             "gallery"
@@ -378,7 +384,7 @@ def fetch_url(url):
         return response.read()
 
 
-def fetch_product_image(url):
+def fetch_product_image(url, expected_title=""):
     try:
         request = urllib.request.Request(url, headers=HEADERS)
 
@@ -396,7 +402,25 @@ def fetch_product_image(url):
 
         for pattern in json_patterns:
             for match in re.finditer(pattern, html, re.IGNORECASE):
-                parser.add(match.group(1), 70, "structured data")
+                parser.add(match.group(1), 55, "structured data")
+
+        # Preferisci la galleria della scheda prodotto ai metadati social:
+        # alcuni negozi riutilizzano una miniatura generica nei tag OpenGraph.
+        title_words = {
+            word.lower()
+            for word in re.findall(r"[a-zA-Z0-9]+", expected_title)
+            if len(word) >= 4 and word.lower() not in {
+                "piece", "studio", "figure", "statue", "resin",
+                "resina", "preorder", "pre-order", "limited"
+            }
+        }
+
+        for candidate in parser.candidates:
+            candidate_text = (
+                candidate["url"] + " " + candidate.get("label", "")
+            ).lower()
+            matches = sum(1 for word in title_words if word in candidate_text)
+            candidate["score"] += min(matches, 3) * 12
 
         candidates = sorted(
             parser.candidates,
@@ -680,8 +704,7 @@ def main():
                 f"{type(error).__name__}: {error}"
             )
 
-    # Ricontrolla le pagine prodotto anche quando esiste già un'immagine:
-    # una URL valida può comunque puntare alla foto di un'altra figure.
+    # Ricontrolla le pagine prodotto anche quando esiste già un'immagine.
     targets = [
         item for item in items.values()
         if (
@@ -703,7 +726,11 @@ def main():
 
     with ThreadPoolExecutor(max_workers=5) as executor:
         futures = {
-            executor.submit(fetch_product_image, item["url"]): item
+            executor.submit(
+                fetch_product_image,
+                item["url"],
+                item.get("title", "")
+            ): item
             for item in targets
         }
 
