@@ -1,4 +1,45 @@
 {
-  "note": "Aggiungere solo URL di feed RSS/Atom pubblici e autorizzati. Le fonti social senza feed/API ufficiali non vengono lette automaticamente.",
-  "sources": []
+
+  "note": "Fonti pubbliche consultate automaticamente. Il sistema rispetta la disponibilità tecnica delle pagine: non legge account privati né post social non accessibili.",
+
+  "sources": [
+
+    {
+
+      "name": "ONE PIECE.com - Figure ufficiali",
+
+      "url": "https://one-piece.com/figure/index.html",
+
+      "mode": "html",
+
+      "type": "release",
+
+      "kind": "Ufficiale",
+
+      "region": "Giappone",
+
+      "path_contains": "/figure/"
+
+    },
+
+    {
+
+      "name": "Yasuee - One Piece Hobby News",
+
+      "url": "https://yasuee.com/news/ip/one-piece",
+
+      "mode": "html",
+
+      "type": "release",
+
+      "kind": "Ufficiale",
+
+      "region": "Internazionale",
+
+      "path_contains": "/news/"
+
+    }
+
+  ]
+
 }
