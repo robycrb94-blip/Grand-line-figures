@@ -2,6 +2,20 @@ name: Scan Figure Feeds
 
 on:
 
+  push:
+
+    branches:
+
+      - main
+
+    paths:
+
+      - "scripts/**"
+
+      - "sources.json"
+
+      - ".github/workflows/scan.yml"
+
   schedule:
 
     - cron: "*/15 * * * *"
