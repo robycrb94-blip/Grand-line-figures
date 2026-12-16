@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-16T14:19:24.246354+00:00",
+  "updated_at": "2026-12-16T15:12:15.327461+00:00",
   "items": [
     {
       "id": "48cf2f640854200f45b3",
@@ -1644,6 +1644,18 @@
       "type": "release",
       "kind": "Ufficiale",
       "region": "Giappone"
+    },
+    {
+      "id": "c5a239ca0a581e9d5483",
+      "title": "Demon Gunko",
+      "description": "",
+      "url": "https://www.clubhousestatues.com/product/one-piece-dream-studio-demon-gunko/",
+      "image_url": "",
+      "published_at": null,
+      "source": "ClubHouse Statues - One Piece Resin",
+      "type": "release",
+      "kind": "Resin",
+      "region": "Internazionale"
     }
   ]
 }
