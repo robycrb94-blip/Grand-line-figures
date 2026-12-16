@@ -31,7 +31,7 @@ function render() {
   const kind = $('#kind').value;
   const region = $('#region').value;
 
-  let arr = all.filter(x => {
+  const arr = all.filter(x => {
     const leak = x.type === 'leak' || x.type === 'rumor';
 
     if (tab === 'leaks' && !leak) return false;
@@ -48,7 +48,7 @@ function render() {
   $('#count').textContent = all.length;
 
   $('#feed').innerHTML = arr.length
-    ? arr.map(x => `
+    ? arr.map((x, index) => `
       <article class="item">
 
         <a class="item-image-wrap"
@@ -61,9 +61,9 @@ function render() {
             ? `<img class="item-image"
                     src="${safeUrl(x.image_url)}"
                     alt="${esc(x.title)}"
-                    loading="lazy"
-                    referrerpolicy="no-referrer"
-                    onerror="this.remove();this.parentElement.classList.add('image-missing')">`
+                    loading="${index < 6 ? 'eager' : 'lazy'}"
+                    decoding="async"
+                    onerror="this.style.display='none';this.parentElement.classList.add('image-missing')">`
             : `<span class="image-placeholder">ANTEPRIMA NON DISPONIBILE</span>`
           }
 
