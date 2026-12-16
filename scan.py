@@ -1,39 +1,136 @@
-import json, hashlib, re
-from datetime import datetime, timezone
-from pathlib import Path
+import json
+import hashlib
 import urllib.request
 import xml.etree.ElementTree as ET
-ROOT=Path(__file__).resolve().parents[1]
-config=json.loads((ROOT/'sources.json').read_text())
-items=[]
-for src in config.get('sources',[]):
-    url=src.get('url','')
-    if not url.startswith('https://'): continue
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from html import unescape
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCES_FILE = ROOT / "sources.json"
+FEED_FILE = ROOT / "data" / "feed.json"
+
+
+def clean(value):
+    if not value:
+        return ""
+    return " ".join(unescape(str(value)).split())
+
+
+def parse_date(value):
+    if not value:
+        return None
     try:
-        req=urllib.request.Request(url,headers={'User-Agent':'GrandLineFiguresBot/1.0 (+public RSS reader)'})
-        data=urllib.request.urlopen(req,timeout=20).read()
-        root=ET.fromstring(data)
-        entries=root.findall('.//item') or root.findall('.//{http://www.w3.org/2005/Atom}entry')
-        for e in entries[:50]:
-            def val(names):
-                for n in names:
-                    x=e.find(n)
-                    if x is not None and (x.text or '').strip(): return x.text.strip()
-                return ''
-            title=val(['title','{http://www.w3.org/2005/Atom}title'])
-            link=val(['link','{http://www.w3.org/2005/Atom}id'])
-            if not link:
-                x=e.find('{http://www.w3.org/2005/Atom}link')
-                if x is not None: link=x.attrib.get('href','')
-            desc=val(['description','{http://www.w3.org/2005/Atom}summary','{http://www.w3.org/2005/Atom}content'])
-            if not title or not link: continue
-            typ=src.get('type','official')
-            if typ not in ['official','preorder','reprint','release','leak','rumor']: typ='rumor'
-            ident=hashlib.sha256((link+title).encode()).hexdigest()[:20]
-            items.append({'id':ident,'title':title,'description':re.sub('<[^>]+>',' ',desc)[:500],'url':link,'source':src.get('name','Fonte RSS'),'type':typ,'kind':src.get('kind','Da classificare'),'region':src.get('region','Internazionale'),'published_at':val(['pubDate','{http://www.w3.org/2005/Atom}updated'])})
-    except Exception as ex: print('Feed non letto:',src.get('name',url),str(ex))
-# dedup by stable id; leaks remain explicitly typed and separate in UI
-unique={x['id']:x for x in items}
-result={'updated_at':datetime.now(timezone.utc).isoformat(),'items':sorted(unique.values(),key=lambda x:x.get('published_at',''),reverse=True)}
-(ROOT/'data'/'feed.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
-print('Segnalazioni:',len(result['items']))
+        dt = parsedate_to_datetime(value)
+        return dt.astimezone(timezone.utc).isoformat()
+    except Exception:
+        try:
+            return datetime.fromisoformat(
+                value.replace("Z", "+00:00")
+            ).astimezone(timezone.utc).isoformat()
+        except Exception:
+            return None
+
+
+def get_text(element, names):
+    for child in element:
+        if child.tag.split("}")[-1] in names and child.text:
+            return clean(child.text)
+    return ""
+
+
+def get_link(element):
+    for child in element:
+        if child.tag.split("}")[-1] == "link":
+            href = child.attrib.get("href")
+            if href:
+                return href
+            if child.text:
+                return child.text.strip()
+    return ""
+
+
+def read_feed(source):
+    request = urllib.request.Request(
+        source["url"],
+        headers={"User-Agent": "GrandLineFigures/1.0"},
+    )
+    with urllib.request.urlopen(request, timeout=20) as response:
+        content = response.read()
+
+    root = ET.fromstring(content)
+    results = []
+
+    for element in root.iter():
+        if element.tag.split("}")[-1] not in ("item", "entry"):
+            continue
+
+        title = get_text(element, ["title"])
+        link = get_link(element)
+        description = get_text(
+            element, ["description", "summary", "content", "encoded"]
+        )
+        date = get_text(element, ["pubDate", "published", "updated", "date"])
+
+        if not title or not link:
+            continue
+
+        item_id = hashlib.sha256(link.encode("utf-8")).hexdigest()[:20]
+        results.append({
+            "id": item_id,
+            "title": title,
+            "description": description[:1000],
+            "url": link,
+            "published_at": parse_date(date),
+            "source": source["name"],
+            "type": source["type"],
+            "kind": source["kind"],
+            "region": source["region"],
+        })
+
+    return results
+
+
+def main():
+    with open(SOURCES_FILE, encoding="utf-8") as file:
+        config = json.load(file)
+
+    items = {}
+    if FEED_FILE.exists():
+        try:
+            old = json.loads(FEED_FILE.read_text(encoding="utf-8"))
+            for item in old.get("items", []):
+                items[item["id"]] = item
+        except (json.JSONDecodeError, OSError, KeyError, TypeError):
+            pass
+
+    for source in config.get("sources", []):
+        try:
+            found = read_feed(source)
+            for item in found:
+                items[item["id"]] = item
+            print(f"OK: {source['name']} - {len(found)} elementi")
+        except Exception as error:
+            print(f"ERRORE: {source.get('name', 'Fonte')}: {error}")
+
+    ordered = sorted(
+        items.values(),
+        key=lambda item: item.get("published_at") or "",
+        reverse=True,
+    )
+    output = {
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "items": ordered[:1000],
+    }
+
+    FEED_FILE.parent.mkdir(parents=True, exist_ok=True)
+    FEED_FILE.write_text(
+        json.dumps(output, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    print(f"Archivio aggiornato: {len(output['items'])} segnalazioni")
+
+
+if __name__ == "__main__":
+    main()
