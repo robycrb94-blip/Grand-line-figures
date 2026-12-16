@@ -10,13 +10,14 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES_FILE = ROOT / "sources.json"
 FEED_FILE = ROOT / "data" / "feed.json"
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; GrandLineFigures/1.6)"
+    "User-Agent": "Mozilla/5.0 (compatible; GrandLineFigures/1.7)"
 }
 
 PRODUCT_TERMS = (
@@ -72,6 +73,13 @@ def valid_image_url(url, base_url=""):
     return ""
 
 
+def first_srcset_url(value):
+    if not value:
+        return ""
+
+    return value.split(",")[0].strip().split(" ")[0]
+
+
 def extract_image_from_html(html, base_url=""):
     if not html:
         return ""
@@ -105,9 +113,7 @@ def parse_date(value):
         dt = parsedate_to_datetime(value)
     except Exception:
         try:
-            dt = datetime.fromisoformat(
-                value.replace("Z", "+00:00")
-            )
+            dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
         except Exception:
             return None
 
@@ -122,26 +128,21 @@ def classify(title, fallback, link=""):
 
     if any(x in text for x in (
         "reissue", "re-release", "re release",
-        "再販", "再生産", "再発売",
-        "ristampa", "ristamp"
+        "再販", "再生産", "再発売", "ristampa", "ristamp"
     )):
         return "reprint"
 
     if any(x in text for x in (
         "pre-order", "preorder", "pre order",
-        "reservations open", "予約開始",
-        "予約受付", "preordine", "pre-ordine"
+        "reservations open", "予約開始", "予約受付",
+        "preordine", "pre-ordine"
     )):
         return "preorder"
 
-    if any(x in text for x in (
-        "leak", "leaked", "リーク"
-    )):
+    if any(x in text for x in ("leak", "leaked", "リーク")):
         return "leak"
 
-    if any(x in text for x in (
-        "rumor", "rumour", "rumored", "噂"
-    )):
+    if any(x in text for x in ("rumor", "rumour", "rumored", "噂")):
         return "rumor"
 
     if any(x in text for x in (
@@ -158,8 +159,7 @@ def classify_kind(title, default, link=""):
 
     if any(x in text for x in (
         "resin", "garage kit", "jimei palace",
-        "tsume", "prime 1", "statue",
-        "resina", "garagekit"
+        "tsume", "prime 1", "statue", "resina", "garagekit"
     )):
         return "Resin"
 
@@ -173,9 +173,7 @@ def is_relevant(source_name, title, link):
     name = source_name.lower()
 
     if "one piece.com" in name:
-        return bool(
-            re.search(r"/figure/\d+(?:/index\.html)?$", path)
-        )
+        return bool(re.search(r"/figure/\d+(?:/index\.html)?$", path))
 
     if "yasuee" in name:
         parts = [p for p in path.split("/") if p]
@@ -188,10 +186,7 @@ def is_relevant(source_name, title, link):
             for term in PRODUCT_TERMS
         )
 
-        excluded = any(
-            term in lowered for term in EXCLUDE_TERMS
-        )
-
+        excluded = any(term in lowered for term in EXCLUDE_TERMS)
         return relevant and not excluded
 
     if "kaioland" in name:
@@ -201,29 +196,18 @@ def is_relevant(source_name, title, link):
             or "one-piece" in path
         )
 
-        excluded = any(
-            term in lowered for term in EXCLUDE_TERMS
-        )
-
+        excluded = any(term in lowered for term in EXCLUDE_TERMS)
         return is_one_piece and not excluded
 
     if "clubhouse statues" in name:
         return (
             "/product/" in path
             and len(title) >= 3
-            and not any(
-                term in lowered for term in EXCLUDE_TERMS
-            )
+            and not any(term in lowered for term in EXCLUDE_TERMS)
         )
 
-    relevant = any(
-        term in lowered for term in PRODUCT_TERMS
-    )
-
-    excluded = any(
-        term in lowered for term in EXCLUDE_TERMS
-    )
-
+    relevant = any(term in lowered for term in PRODUCT_TERMS)
+    excluded = any(term in lowered for term in EXCLUDE_TERMS)
     return relevant and not excluded
 
 
@@ -253,7 +237,7 @@ class LinkParser(HTMLParser):
                 or attrs.get("data-original")
                 or attrs.get("data-lazy-src")
                 or attrs.get("src")
-                or ""
+                or first_srcset_url(attrs.get("srcset", ""))
             )
 
             if image and not self.current["image"]:
@@ -265,9 +249,7 @@ class LinkParser(HTMLParser):
 
     def handle_endtag(self, tag):
         if tag.lower() == "a" and self.current is not None:
-            title = clean(
-                " ".join(self.current["parts"])
-            )
+            title = clean(" ".join(self.current["parts"]))
 
             if title:
                 self.links.append((
@@ -279,17 +261,122 @@ class LinkParser(HTMLParser):
             self.current = None
 
 
-def fetch_url(url):
-    request = urllib.request.Request(
-        url,
-        headers=HEADERS
-    )
+class ProductImageParser(HTMLParser):
 
-    with urllib.request.urlopen(
-        request,
-        timeout=25
-    ) as response:
+    def __init__(self):
+        super().__init__()
+        self.meta_images = []
+        self.product_images = []
+        self.other_images = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+
+        if tag.lower() == "meta":
+            key = (
+                attrs.get("property")
+                or attrs.get("name")
+                or attrs.get("itemprop")
+                or ""
+            ).lower()
+
+            if key in (
+                "og:image",
+                "og:image:url",
+                "twitter:image",
+                "twitter:image:src",
+                "image"
+            ):
+                value = attrs.get("content", "")
+                if value:
+                    self.meta_images.append(value)
+
+        if tag.lower() in ("img", "source"):
+            image = (
+                attrs.get("data-large_image")
+                or attrs.get("data-src")
+                or attrs.get("data-original")
+                or attrs.get("data-lazy-src")
+                or attrs.get("src")
+                or first_srcset_url(attrs.get("srcset", ""))
+            )
+
+            if not image:
+                return
+
+            classes = (
+                attrs.get("class", "")
+                + " "
+                + attrs.get("id", "")
+            ).lower()
+
+            if any(word in classes for word in (
+                "wp-post-image",
+                "woocommerce-product-gallery",
+                "product-image",
+                "product-main",
+                "product-gallery",
+                "attachment-woocommerce_single",
+                "wp-image"
+            )):
+                self.product_images.append(image)
+            else:
+                self.other_images.append(image)
+
+
+def fetch_url(url):
+    request = urllib.request.Request(url, headers=HEADERS)
+
+    with urllib.request.urlopen(request, timeout=25) as response:
         return response.read()
+
+
+def fetch_product_image(url):
+    try:
+        request = urllib.request.Request(url, headers=HEADERS)
+
+        with urllib.request.urlopen(request, timeout=12) as response:
+            html = response.read().decode("utf-8", errors="replace")
+
+        parser = ProductImageParser()
+        parser.feed(html)
+
+        # Prima i metadati della foto principale
+        candidates = (
+            parser.meta_images
+            + parser.product_images
+            + parser.other_images
+        )
+
+        for candidate in candidates:
+            image = valid_image_url(candidate, url)
+
+            if image:
+                return image
+
+        # Ultimo tentativo: immagine dichiarata nei dati JSON-LD
+        patterns = (
+            r'"image"\s*:\s*"([^"]+)"',
+            r'"image"\s*:\s*\[\s*"([^"]+)"',
+            r'"image"\s*:\s*\{\s*"url"\s*:\s*"([^"]+)"'
+        )
+
+        for pattern in patterns:
+            match = re.search(pattern, html, re.IGNORECASE)
+
+            if match:
+                image = valid_image_url(match.group(1), url)
+
+                if image:
+                    return image
+
+    except Exception as error:
+        print(
+            f"Immagine non recuperata: "
+            f"{url} ({type(error).__name__})"
+        )
+
+    return ""
 
 
 def make_item(
@@ -303,48 +390,25 @@ def make_item(
     title = clean(title)[:220].strip()
 
     return {
-        "id": hashlib.sha256(
-            link.encode("utf-8")
-        ).hexdigest()[:20],
-
+        "id": hashlib.sha256(link.encode("utf-8")).hexdigest()[:20],
         "title": title,
         "description": clean(description)[:1000],
         "url": link,
         "image_url": valid_image_url(image_url, link),
         "published_at": parse_date(date),
         "source": source["name"],
-
-        "type": classify(
-            title,
-            source.get("type", "release"),
-            link
-        ),
-
-        "kind": classify_kind(
-            title,
-            source.get("kind", "Ufficiale"),
-            link
-        ),
-
-        "region": source.get(
-            "region",
-            "Internazionale"
-        ),
+        "type": classify(title, source.get("type", "release"), link),
+        "kind": classify_kind(title, source.get("kind", "Ufficiale"), link),
+        "region": source.get("region", "Internazionale"),
     }
 
 
 def read_feed(source):
-    root = ET.fromstring(
-        fetch_url(source["url"])
-    )
-
+    root = ET.fromstring(fetch_url(source["url"]))
     results = []
 
     for element in root.iter():
-
-        if element.tag.split("}")[-1] not in (
-            "item", "entry"
-        ):
+        if element.tag.split("}")[-1] not in ("item", "entry"):
             continue
 
         title = ""
@@ -367,29 +431,23 @@ def read_feed(source):
                 )
 
             elif name in (
-                "description", "summary",
-                "content", "encoded"
+                "description", "summary", "content", "encoded"
             ):
-                raw_description += (
-                    ET.tostring(child, encoding="unicode")
+                raw_description += ET.tostring(
+                    child,
+                    encoding="unicode"
                 )
 
                 if child.text:
                     description = clean(child.text)
 
             elif name in (
-                "pubDate", "published",
-                "updated", "date"
+                "pubDate", "published", "updated", "date"
             ) and child.text:
                 date = child.text
 
-            elif name in (
-                "thumbnail", "content"
-            ):
-                image_url = (
-                    child.attrib.get("url")
-                    or image_url
-                )
+            elif name in ("thumbnail", "content"):
+                image_url = child.attrib.get("url") or image_url
 
             elif name == "enclosure":
                 media_type = child.attrib.get("type", "")
@@ -397,7 +455,6 @@ def read_feed(source):
                 if media_type.startswith("image/"):
                     image_url = child.attrib.get("url", "")
 
-        # Cerca immagini nei tag media RSS e Atom
         for child in element.iter():
             name = child.tag.split("}")[-1]
 
@@ -433,18 +490,16 @@ def read_feed(source):
 
 
 def read_html(source):
-    raw = fetch_url(
-        source["url"]
-    ).decode("utf-8", errors="replace")
+    raw = fetch_url(source["url"]).decode(
+        "utf-8",
+        errors="replace"
+    )
 
     parser = LinkParser()
     parser.feed(raw)
 
     results = []
-
-    base_host = urlparse(
-        source["url"]
-    ).netloc
+    base_host = urlparse(source["url"]).netloc
 
     for href, title, image_url in parser.links:
         link = urljoin(source["url"], href)
@@ -465,9 +520,7 @@ def read_html(source):
         if len(title) < 3:
             continue
 
-        if not is_relevant(
-            source["name"], title, link
-        ):
+        if not is_relevant(source["name"], title, link):
             continue
 
         results.append(
@@ -499,7 +552,6 @@ def main():
             )
 
             for item in old.get("items", []):
-
                 if not item.get("id"):
                     continue
 
@@ -533,7 +585,6 @@ def main():
             pass
 
     for source in config.get("sources", []):
-
         try:
             if source.get("mode") == "html":
                 found = read_html(source)
@@ -541,6 +592,12 @@ def main():
                 found = read_feed(source)
 
             for item in found:
+                previous = items.get(item["id"], {})
+
+                # Non perdere una foto già recuperata
+                if not item.get("image_url"):
+                    item["image_url"] = previous.get("image_url", "")
+
                 items[item["id"]] = item
 
             print(
@@ -551,24 +608,61 @@ def main():
 
         except Exception as error:
             print(
-                f"ERRORE: "
-                f"{source.get('name', 'Fonte')}: "
+                f"ERRORE: {source.get('name', 'Fonte')}: "
                 f"{type(error).__name__}: {error}"
             )
 
+    # Recupera le foto mancanti dalle singole schede prodotto
+    targets = [
+        item for item in items.values()
+        if (
+            not item.get("image_url")
+            and (
+                "kaioland" in item.get("source", "").lower()
+                or "clubhouse statues" in item.get("source", "").lower()
+            )
+            and item.get("url", "").startswith("http")
+        )
+    ]
+
+    recovered = 0
+
+    print(
+        f"Ricerca immagini nelle schede prodotto: "
+        f"{len(targets)} pagine"
+    )
+
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        futures = {
+            executor.submit(fetch_product_image, item["url"]): item
+            for item in targets
+        }
+
+        for future in as_completed(futures):
+            item = futures[future]
+
+            try:
+                image = future.result()
+
+                if image:
+                    item["image_url"] = image
+                    recovered += 1
+
+            except Exception:
+                pass
+
+    print(
+        f"Nuove immagini recuperate dalle schede: {recovered}"
+    )
+
     ordered = sorted(
         items.values(),
-        key=lambda item: (
-            item.get("published_at") or ""
-        ),
+        key=lambda item: item.get("published_at") or "",
         reverse=True
     )
 
     output = {
-        "updated_at": datetime.now(
-            timezone.utc
-        ).isoformat(),
-
+        "updated_at": datetime.now(timezone.utc).isoformat(),
         "items": ordered[:1000]
     }
 
@@ -578,11 +672,7 @@ def main():
     )
 
     FEED_FILE.write_text(
-        json.dumps(
-            output,
-            ensure_ascii=False,
-            indent=2
-        ),
+        json.dumps(output, ensure_ascii=False, indent=2),
         encoding="utf-8"
     )
 
@@ -592,8 +682,7 @@ def main():
     )
 
     print(
-        f"Archivio aggiornato: "
-        f"{len(output['items'])} prodotti pertinenti"
+        f"Archivio aggiornato: {len(output['items'])} prodotti pertinenti"
     )
 
     print(
@@ -603,4 +692,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
