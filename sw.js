@@ -1,11 +1,13 @@
 
-const CACHE = 'glf-v2';
+const CACHE = 'glf-v3';
 
 const ASSETS = [
   './',
   './index.html',
   './style.css',
+  './menu.css',
   './app.js',
+  './navigation.js',
   './manifest.webmanifest',
   './icon.svg'
 ];
@@ -56,4 +58,3 @@ self.addEventListener('fetch', event => {
       .catch(() => caches.match(event.request))
   );
 });
-
