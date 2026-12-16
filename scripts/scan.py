@@ -1,5 +1,4 @@
 
-
 import json
 import hashlib
 import re
@@ -617,21 +616,18 @@ def main():
                 f"{type(error).__name__}: {error}"
             )
 
-    # Recupera le immagini dalle singole schede prodotto.
-    # Per ONE PIECE.com controlla sempre la pagina singola.
+    # Recupera immagini solo quando mancano.
+    # Evita di sovrascrivere le immagini già presenti
+    # con immagini generiche o non pertinenti.
     targets = [
         item for item in items.values()
         if (
             item.get("url", "").startswith("http")
+            and not item.get("image_url")
             and (
                 "one piece.com" in item.get("source", "").lower()
-                or (
-                    not item.get("image_url")
-                    and (
-                        "kaioland" in item.get("source", "").lower()
-                        or "clubhouse statues" in item.get("source", "").lower()
-                    )
-                )
+                or "kaioland" in item.get("source", "").lower()
+                or "clubhouse statues" in item.get("source", "").lower()
             )
         )
     ]
@@ -639,7 +635,7 @@ def main():
     recovered = 0
 
     print(
-        f"Ricerca immagini nelle schede prodotto: "
+        f"Ricerca immagini mancanti nelle schede prodotto: "
         f"{len(targets)} pagine"
     )
 
@@ -667,7 +663,7 @@ def main():
     )
 
     # Applica per ultima l'immagine MegaHouse verificata.
-    # In questo modo nessun recupero automatico può sostituirla.
+    # Nessun recupero automatico può sostituirla.
     for item in items.values():
         override = IMAGE_OVERRIDES.get(item.get("url", ""))
 
@@ -712,3 +708,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
