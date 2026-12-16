@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-16T12:23:35.644013+00:00",
+  "updated_at": "2026-12-16T13:16:35.417222+00:00",
   "items": [
     {
       "id": "48cf2f640854200f45b3",
@@ -116,7 +116,7 @@
       "url": "https://one-piece.com/figure/83563/index.html",
       "image_url": "https://one-piece.com/common-one-piece/img/contents/header/search-btn.png",
       "published_at": null,
-      "source": "ONE PIECE.com - Figure ufficiali",
+      "source": "ONE PIECE.com - Archive Collection storico",
       "type": "release",
       "kind": "Ufficiale",
       "region": "Giappone"
@@ -1440,6 +1440,210 @@
       "type": "release",
       "kind": "Resin",
       "region": "Internazionale"
+    },
+    {
+      "id": "8ce3fe9915c6b7e5aa77",
+      "title": "S.H.Figuarts ヤマト 2023年12月23日(土) S.H.Figuarts",
+      "description": "",
+      "url": "https://one-piece.com/figure/83179/index.html",
+      "image_url": "https://one-piece.com/common-one-piece/img/contents/header/search-btn.png",
+      "published_at": null,
+      "source": "ONE PIECE.com - S.H.Figuarts storico",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone"
+    },
+    {
+      "id": "06cd507ebb64e3b96bb7",
+      "title": "S.H.Figuarts モンキー・D・ルフィ(A Netflix Series: ONE PIECE) 2024年1月20日(土) S.H.Figuarts",
+      "description": "",
+      "url": "https://one-piece.com/figure/65443/index.html",
+      "image_url": "https://one-piece.com/common-one-piece/img/contents/header/search-btn.png",
+      "published_at": null,
+      "source": "ONE PIECE.com - S.H.Figuarts storico",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone"
+    },
+    {
+      "id": "268deb5249b960c1bac0",
+      "title": "S.H.Figuarts ロロノア・ゾロ（A Netflix Series: ONE PIECE） 2024年2月17日(土) S.H.Figuarts",
+      "description": "",
+      "url": "https://one-piece.com/figure/65444/index.html",
+      "image_url": "https://one-piece.com/common-one-piece/img/contents/header/search-btn.png",
+      "published_at": null,
+      "source": "ONE PIECE.com - S.H.Figuarts storico",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone"
+    },
+    {
+      "id": "4972c713f2354b2aaf53",
+      "title": "S.H.Figuarts 百獣のカイドウ(人獣型) 2024年2月発売予定 S.H.Figuarts",
+      "description": "",
+      "url": "https://one-piece.com/figure/63143/index.html",
+      "image_url": "https://one-piece.com/common-one-piece/img/contents/header/search-btn.png",
+      "published_at": null,
+      "source": "ONE PIECE.com - S.H.Figuarts storico",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone"
+    },
+    {
+      "id": "4e0f9e3747cfbf41731a",
+      "title": "S.H.Figuarts トラファルガー・ロー ‐鬼ヶ島討入‐ 2024年3月発売予定 S.H.Figuarts",
+      "description": "",
+      "url": "https://one-piece.com/figure/63725/index.html",
+      "image_url": "https://one-piece.com/common-one-piece/img/contents/header/search-btn.png",
+      "published_at": null,
+      "source": "ONE PIECE.com - S.H.Figuarts storico",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone"
+    },
+    {
+      "id": "9eae78dff4c7afb48bf5",
+      "title": "S.H.Figuarts モンキー・D・ルフィ -ギア5- 2024年4月26日(金) S.H.Figuarts",
+      "description": "",
+      "url": "https://one-piece.com/figure/66345/index.html",
+      "image_url": "https://one-piece.com/common-one-piece/img/contents/header/search-btn.png",
+      "published_at": null,
+      "source": "ONE PIECE.com - S.H.Figuarts storico",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone"
+    },
+    {
+      "id": "a5200b61004803e6e506",
+      "title": "S.H.Figuarts ユースタス・キッド -鬼ヶ島討入- 2024年6月発売予定 S.H.Figuarts",
+      "description": "",
+      "url": "https://one-piece.com/figure/65060/index.html",
+      "image_url": "https://one-piece.com/common-one-piece/img/contents/header/search-btn.png",
+      "published_at": null,
+      "source": "ONE PIECE.com - S.H.Figuarts storico",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone"
+    },
+    {
+      "id": "1060359d8fd3234b2f68",
+      "title": "S.H.Figuarts ナミ(A Netflix Series: ONE PIECE) 2024年8月 S.H.Figuarts",
+      "description": "",
+      "url": "https://one-piece.com/figure/65434/index.html",
+      "image_url": "https://one-piece.com/common-one-piece/img/contents/header/search-btn.png",
+      "published_at": null,
+      "source": "ONE PIECE.com - S.H.Figuarts storico",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone"
+    },
+    {
+      "id": "2ef60ad38b08f9613d38",
+      "title": "S.H.Figuarts モンキー・D・ルフィ -冒険の夜明け- 2024年8月発売予定 S.H.Figuarts",
+      "description": "",
+      "url": "https://one-piece.com/figure/65745/index.html",
+      "image_url": "https://one-piece.com/common-one-piece/img/contents/header/search-btn.png",
+      "published_at": null,
+      "source": "ONE PIECE.com - S.H.Figuarts storico",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone"
+    },
+    {
+      "id": "8bd8c808951d91bd6bd7",
+      "title": "S.H.Figuarts ナミ -冒険の夜明け- 2024年9月発売予定 S.H.Figuarts",
+      "description": "",
+      "url": "https://one-piece.com/figure/65746/index.html",
+      "image_url": "https://one-piece.com/common-one-piece/img/contents/header/search-btn.png",
+      "published_at": null,
+      "source": "ONE PIECE.com - S.H.Figuarts storico",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone"
+    },
+    {
+      "id": "6d91453b458892b53fd8",
+      "title": "ワールドコレクタブルフィギュア×S.H.Figuarts モンキー・D・ルフィ(魂ウェブ商店Ver.) 2024年12月発送予定 S.H.Figuarts",
+      "description": "",
+      "url": "https://one-piece.com/figure/67503/index.html",
+      "image_url": "https://one-piece.com/common-one-piece/img/contents/header/search-btn.png",
+      "published_at": null,
+      "source": "ONE PIECE.com - S.H.Figuarts storico",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone"
+    },
+    {
+      "id": "d8b67b252aa06a583a6b",
+      "title": "S.H.Figuartsサボ -革命軍参謀総長- 2025年1月予定 S.H.Figuarts",
+      "description": "",
+      "url": "https://one-piece.com/figure/69052/index.html",
+      "image_url": "https://one-piece.com/common-one-piece/img/contents/header/search-btn.png",
+      "published_at": null,
+      "source": "ONE PIECE.com - S.H.Figuarts storico",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone"
+    },
+    {
+      "id": "7601e8f511bc7426d0f4",
+      "title": "S.H.Figuarts ポートガス・D・エース -火拳- 2025年1月発送予定 S.H.Figuarts",
+      "description": "",
+      "url": "https://one-piece.com/figure/69093/index.html",
+      "image_url": "https://one-piece.com/common-one-piece/img/contents/header/search-btn.png",
+      "published_at": null,
+      "source": "ONE PIECE.com - S.H.Figuarts storico",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone"
+    },
+    {
+      "id": "b23612cdef2a488846f4",
+      "title": "S.H.Figuarts ロロノア・ゾロ -冒険の夜明け- 2025年2月予定 S.H.Figuarts",
+      "description": "",
+      "url": "https://one-piece.com/figure/67916/index.html",
+      "image_url": "https://one-piece.com/common-one-piece/img/contents/header/search-btn.png",
+      "published_at": null,
+      "source": "ONE PIECE.com - S.H.Figuarts storico",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone"
+    },
+    {
+      "id": "df0b6a470d970c881b08",
+      "title": "S.H.Figuartsシャンクス&モンキー・D・ルフィ(少年期) 2025年3月発送予定 S.H.Figuarts",
+      "description": "",
+      "url": "https://one-piece.com/figure/67915/index.html",
+      "image_url": "https://one-piece.com/common-one-piece/img/contents/header/search-btn.png",
+      "published_at": null,
+      "source": "ONE PIECE.com - S.H.Figuarts storico",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone"
+    },
+    {
+      "id": "a78f9e81331dc5d0b575",
+      "title": "S.H.Figuarts モンキー・D・ルフィ -未来島エッグヘッド- 2025年5月予定 S.H.Figuarts",
+      "description": "",
+      "url": "https://one-piece.com/figure/70467/index.html",
+      "image_url": "https://one-piece.com/common-one-piece/img/contents/header/search-btn.png",
+      "published_at": null,
+      "source": "ONE PIECE.com - S.H.Figuarts storico",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone"
+    },
+    {
+      "id": "ec1ae58833be3676ebb4",
+      "title": "S.H.Figuarts マーシャル・D・ティーチ -四皇- 2025年6月発売予定 S.H.Figuarts",
+      "description": "",
+      "url": "https://one-piece.com/figure/70468/index.html",
+      "image_url": "https://one-piece.com/common-one-piece/img/contents/header/search-btn.png",
+      "published_at": null,
+      "source": "ONE PIECE.com - S.H.Figuarts storico",
+      "type": "release",
+      "kind": "Ufficiale",
+      "region": "Giappone"
     }
   ]
 }
