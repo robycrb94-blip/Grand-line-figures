@@ -8,10 +8,16 @@
   <meta name="description" content="Radar One Piece per figure, statue, preordini e leak.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="menu.css">
   <title>Grand Line Figures</title>
 </head>
 <body>
   <header>
+    <button id="menu-toggle" class="menu-toggle" type="button"
+      aria-label="Apri menu" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+
     <div class="brand">
       <span class="mark">GL</span>
       <div>
@@ -19,6 +25,7 @@
         <small>ONE PIECE COLLECTOR RADAR</small>
       </div>
     </div>
+
     <button id="install" hidden>Installa</button>
   </header>
 
@@ -76,6 +83,6 @@
   </main>
 
   <script src="app.js"></script>
+  <script src="navigation.js"></script>
 </body>
 </html>
-
