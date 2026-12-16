@@ -31,6 +31,19 @@
     }
   }
 
+  function formatEuro(value) {
+    return new Intl.NumberFormat('it-IT', {
+      style: 'currency',
+      currency: 'EUR',
+      maximumFractionDigits: 0
+    }).format(value);
+  }
+
+  function validMarketValue(value) {
+    const number = Number(value);
+    return Number.isFinite(number) && number > 0 ? number : null;
+  }
+
   function readCollection() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
@@ -64,6 +77,10 @@
       image_url: safeImage(item.image_url || ''),
       url: String(item.url || ''),
       description: String(item.description || ''),
+      market_value_eur: validMarketValue(item.market_value_eur),
+      market_value_updated_at: String(item.market_value_updated_at || ''),
+      market_value_source: String(item.market_value_source || ''),
+      market_value_note: String(item.market_value_note || ''),
       source,
       manual: Boolean(item.manual)
     };
@@ -112,33 +129,25 @@
   }
 
   function getProducerFromFeed(item) {
-    if (typeof getManufacturer === 'function') {
-      return getManufacturer(item);
-    }
-
-    return 'Altro';
+    return typeof getManufacturer === 'function'
+      ? getManufacturer(item)
+      : 'Altro';
   }
 
   function getCharacterFromFeed(item) {
-    if (typeof getCharacter === 'function') {
-      return getCharacter(item);
-    }
-
-    return '';
+    return typeof getCharacter === 'function'
+      ? getCharacter(item)
+      : '';
   }
 
   function getLineFromFeed(item) {
-    if (typeof getLine === 'function') {
-      return getLine(item);
-    }
-
-    return '';
+    return typeof getLine === 'function'
+      ? getLine(item)
+      : '';
   }
 
   function getYearFromFeed(item) {
-    const text = `${item.title || ''} ${item.description || ''}`;
-    const match = text.match(/20\d{2}/);
-
+    const match = `${item.title || ''} ${item.description || ''}`.match(/20\d{2}/);
     return match ? match[0] : '';
   }
 
@@ -153,7 +162,11 @@
       kind: item.kind || 'Ufficiale',
       image_url: item.image_url,
       url: item.url,
-      description: item.description
+      description: item.description,
+      market_value_eur: item.market_value_eur,
+      market_value_updated_at: item.market_value_updated_at,
+      market_value_source: item.market_value_source,
+      market_value_note: item.market_value_note
     }, 'radar');
   }
 
@@ -181,13 +194,11 @@
         feedItems = Array.isArray(data.items) ? data.items : [];
       }
 
-      const verifiedFeedProducts = feedItems
-        .filter(item => !['leak', 'rumor'].includes(item.type))
-        .map(feedToCatalog);
-
       const combined = [
         ...curated.map(item => normalizeItem(item)),
-        ...verifiedFeedProducts
+        ...feedItems
+          .filter(item => !['leak', 'rumor'].includes(item.type))
+          .map(feedToCatalog)
       ];
 
       const unique = new Map();
@@ -197,6 +208,18 @@
 
         if (!unique.has(key)) {
           unique.set(key, item);
+        } else {
+          const existing = unique.get(key);
+
+          if (!existing.market_value_eur && item.market_value_eur) {
+            unique.set(key, {
+              ...existing,
+              market_value_eur: item.market_value_eur,
+              market_value_updated_at: item.market_value_updated_at,
+              market_value_source: item.market_value_source,
+              market_value_note: item.market_value_note
+            });
+          }
         }
       });
 
@@ -220,6 +243,7 @@
       `;
 
       updateCollectionCounts();
+      renderCollectionSummary([]);
     }
   }
 
@@ -248,16 +272,44 @@
   }
 
   function cardHTML(item, collectionMode = false) {
-    const image = item.image_url
-      ? `
-        <img
-          src="${escapeHTML(item.image_url)}"
-          alt="${escapeHTML(item.title)}"
-          loading="lazy"
-          onerror="this.style.display='none';this.nextElementSibling.hidden=false"
-        >
-      `
-      : '';
+    const image = item.image_url ? `
+      <img
+        src="${escapeHTML(item.image_url)}"
+        alt="${escapeHTML(item.title)}"
+        loading="lazy"
+        onerror="this.style.display='none';this.nextElementSibling.hidden=false"
+      >
+    ` : '';
+
+    if (collectionMode) {
+      const value = item.market_value_eur
+        ? `<strong class="collection-market-value">${formatEuro(item.market_value_eur)}</strong>`
+        : '<strong class="collection-market-missing">Valore non disponibile</strong>';
+
+      return `
+        <article class="catalog-card collection-card">
+          <div class="catalog-image">
+            ${image}
+            <div class="catalog-no-image" ${item.image_url ? 'hidden' : ''}>
+              IMMAGINE NON DISPONIBILE
+            </div>
+          </div>
+
+          <div class="collection-card-body">
+            <h3>${escapeHTML(item.title)}</h3>
+            ${value}
+
+            <button
+              type="button"
+              class="catalog-remove"
+              data-remove="${escapeHTML(item.id)}"
+            >
+              RIMUOVI
+            </button>
+          </div>
+        </article>
+      `;
+    }
 
     const status = getCatalogStatus(item);
 
@@ -270,20 +322,15 @@
 
     return `
       <article class="catalog-card">
-
         <div class="catalog-image">
           ${image}
 
-          <div
-            class="catalog-no-image"
-            ${item.image_url ? 'hidden' : ''}
-          >
+          <div class="catalog-no-image" ${item.image_url ? 'hidden' : ''}>
             ANTEPRIMA NON DISPONIBILE
           </div>
         </div>
 
         <div class="catalog-card-body">
-
           <div class="catalog-tags">
             <span>${escapeHTML(item.producer)}</span>
             <span>${escapeHTML(item.kind)}</span>
@@ -300,10 +347,7 @@
             ${item.year ? ' · ' + escapeHTML(item.year) : ''}
           </p>
 
-          ${statusLabel
-            ? `<div class="catalog-state">${statusLabel}</div>`
-            : ''
-          }
+          ${statusLabel ? `<div class="catalog-state">${statusLabel}</div>` : ''}
 
           <button
             type="button"
@@ -313,37 +357,21 @@
             VEDI SCHEDA
           </button>
 
-          ${collectionMode
-            ? `
-              <button
-                type="button"
-                class="catalog-remove"
-                data-remove="${escapeHTML(item.id)}"
-              >
-                RIMUOVI DALLA LISTA
-              </button>
-            `
-            : `
-              <div class="catalog-actions">
+          <div class="catalog-actions">
+            <button
+              type="button"
+              data-set-owned="${escapeHTML(item.id)}"
+            >
+              ${status === 'owned' ? '✓ Posseduta' : '＋ Posseduta'}
+            </button>
 
-                <button
-                  type="button"
-                  data-set-owned="${escapeHTML(item.id)}"
-                >
-                  ${status === 'owned' ? '✓ Posseduta' : '＋ Posseduta'}
-                </button>
-
-                <button
-                  type="button"
-                  data-set-wishlist="${escapeHTML(item.id)}"
-                >
-                  ${status === 'wishlist' ? '✓ Desiderata' : '♡ Desideri'}
-                </button>
-
-              </div>
-            `
-          }
-
+            <button
+              type="button"
+              data-set-wishlist="${escapeHTML(item.id)}"
+            >
+              ${status === 'wishlist' ? '✓ Desiderata' : '♡ Desideri'}
+            </button>
+          </div>
         </div>
       </article>
     `;
@@ -381,7 +409,6 @@
     if (!grid) return;
 
     const items = filteredCatalog();
-
     const count = $('#catalog-count');
 
     if (count) {
@@ -394,25 +421,70 @@
           Nessuna figure trovata con questi filtri.
         </div>
       `;
-
       return;
     }
 
-    grid.innerHTML = items
-      .map(item => cardHTML(item))
-      .join('');
-
+    grid.innerHTML = items.map(item => cardHTML(item)).join('');
     bindCardActions(grid);
   }
 
   function updateCollectionCounts() {
     const data = getCollection();
 
-    const owned = $('#owned-count');
-    const wishlist = $('#wishlist-count');
+    if ($('#owned-count')) {
+      $('#owned-count').textContent = data.owned.length;
+    }
 
-    if (owned) owned.textContent = data.owned.length;
-    if (wishlist) wishlist.textContent = data.wishlist.length;
+    if ($('#wishlist-count')) {
+      $('#wishlist-count').textContent = data.wishlist.length;
+    }
+  }
+
+  function renderCollectionSummary(items) {
+    const grid = $('#collection-grid');
+    const shell = $('#collection-app');
+
+    if (!grid || !shell) return;
+
+    let panel = $('#collection-value-summary');
+
+    if (!panel) {
+      panel = document.createElement('section');
+      panel.id = 'collection-value-summary';
+      panel.className = 'collection-value-summary';
+      shell.insertBefore(panel, grid);
+    }
+
+    if (activeCollectionTab !== 'owned') {
+      panel.hidden = true;
+      return;
+    }
+
+    panel.hidden = false;
+
+    const known = items.filter(item => item.market_value_eur !== null);
+    const total = known.reduce((sum, item) => sum + item.market_value_eur, 0);
+    const missing = items.length - known.length;
+
+    panel.innerHTML = `
+      <span class="collection-total-label">
+        VALORE DI MERCATO STIMATO
+      </span>
+
+      <strong class="collection-total-value">
+        ${known.length ? formatEuro(total) : 'In aggiornamento'}
+      </strong>
+
+      <span class="collection-total-note">
+        ${known.length} figure con stima
+        ${missing ? ` · ${missing} senza quotazione verificata` : ''}
+      </span>
+
+      <span class="collection-total-disclaimer">
+        Stima indicativa dell'usato in buone condizioni;
+        non è una valutazione di vendita garantita.
+      </span>
+    `;
   }
 
   function renderCollection() {
@@ -438,9 +510,10 @@
           Caricamento collezione...
         </div>
       `;
-
       return;
     }
+
+    renderCollectionSummary(items);
 
     if (!items.length) {
       grid.innerHTML = activeCollectionTab === 'owned'
@@ -473,22 +546,29 @@
 
     if (!item) return;
 
-    const old = $('#catalog-modal');
-
-    if (old) old.remove();
+    $('#catalog-modal')?.remove();
 
     const modal = document.createElement('div');
-
     modal.id = 'catalog-modal';
     modal.className = 'catalog-modal';
 
+    const marketValue = item.market_value_eur
+      ? `
+        <div>
+          <small>Valore di mercato stimato</small>
+          <b>${formatEuro(item.market_value_eur)}</b>
+        </div>
+      `
+      : `
+        <div>
+          <small>Valore di mercato stimato</small>
+          <b>Non ancora disponibile</b>
+        </div>
+      `;
+
     modal.innerHTML = `
       <div class="catalog-modal-panel">
-
-        <button
-          type="button"
-          class="catalog-modal-close"
-        >
+        <button type="button" class="catalog-modal-close">
           CHIUDI ✕
         </button>
 
@@ -514,7 +594,6 @@
         }
 
         <div class="catalog-detail-grid">
-
           <div>
             <small>Personaggio</small>
             <b>${escapeHTML(item.character || 'Non disponibile')}</b>
@@ -540,19 +619,19 @@
             <b>${escapeHTML(item.kind)}</b>
           </div>
 
-          <div>
-            <small>Inserimento</small>
-            <b>${item.manual ? 'Manuale' : 'Da fonte catalogata'}</b>
-          </div>
-
+          ${marketValue}
         </div>
+
+        ${item.market_value_note
+          ? `<p class="catalog-description">${escapeHTML(item.market_value_note)}</p>`
+          : ''
+        }
 
         <p class="catalog-description">
           ${escapeHTML(item.description || 'Nessuna descrizione disponibile.')}
         </p>
 
         <div class="catalog-actions">
-
           <button type="button" id="modal-owned">
             ＋ Posseduta
           </button>
@@ -560,7 +639,6 @@
           <button type="button" id="modal-wishlist">
             ♡ Desideri
           </button>
-
         </div>
 
         ${item.url
@@ -577,6 +655,19 @@
           : ''
         }
 
+        ${item.market_value_source
+          ? `
+            <a
+              class="catalog-source"
+              href="${escapeHTML(item.market_value_source)}"
+              target="_blank"
+              rel="noopener"
+            >
+              FONTE DELLA QUOTAZIONE ↗
+            </a>
+          `
+          : ''
+        }
       </div>
     `;
 
@@ -602,27 +693,19 @@
   }
 
   function openAddForm() {
-    const old = $('#catalog-add-modal');
-
-    if (old) old.remove();
+    $('#catalog-add-modal')?.remove();
 
     const modal = document.createElement('div');
-
     modal.id = 'catalog-add-modal';
     modal.className = 'catalog-modal';
 
     modal.innerHTML = `
       <form class="catalog-modal-panel" id="catalog-manual-form">
-
-        <button
-          type="button"
-          class="catalog-modal-close"
-        >
+        <button type="button" class="catalog-modal-close">
           CHIUDI ✕
         </button>
 
         <p class="eyebrow">INSERIMENTO PERSONALE</p>
-
         <h2>Aggiungi una figure</h2>
 
         <p class="catalog-description">
@@ -718,7 +801,6 @@
         <button type="submit" class="catalog-submit">
           SALVA NEL CATALOGO
         </button>
-
       </form>
     `;
 
@@ -752,31 +834,28 @@
       }, 'manual');
 
       catalog.unshift(item);
-
       saveManualItems();
 
       modal.remove();
-
       renderCatalog();
 
-      alert('Figure aggiunta al catalogo su questo dispositivo.');
+      alert(
+        'Figure aggiunta al catalogo su questo dispositivo. ' +
+        'La stima di mercato sarà mostrata quando sarà verificata.'
+      );
     });
   }
 
   function saveManualItems() {
-    const manualItems = catalog.filter(item => item.manual);
-
     localStorage.setItem(
       MANUAL_KEY,
-      JSON.stringify(manualItems)
+      JSON.stringify(catalog.filter(item => item.manual))
     );
   }
 
   function loadManualItems() {
     try {
-      const saved = JSON.parse(
-        localStorage.getItem(MANUAL_KEY) || '[]'
-      );
+      const saved = JSON.parse(localStorage.getItem(MANUAL_KEY) || '[]');
 
       return Array.isArray(saved)
         ? saved.map(item => normalizeItem({
@@ -784,7 +863,6 @@
             manual: true
           }, 'manual'))
         : [];
-
     } catch {
       return [];
     }
@@ -825,6 +903,103 @@
       renderCollection();
     });
   }
+
+  function installCollectionStyles() {
+    if ($('#glf-collection-market-styles')) return;
+
+    const style = document.createElement('style');
+    style.id = 'glf-collection-market-styles';
+
+    style.textContent = `
+      .collection-value-summary {
+        margin: 0 0 20px;
+        padding: 20px;
+        background: #191b20;
+        border: 1px solid #713039;
+        border-radius: 13px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+
+      .collection-total-label {
+        font-size: 10px;
+        font-weight: 900;
+        letter-spacing: 1.6px;
+        color: #ff818b;
+      }
+
+      .collection-total-value {
+        font-size: clamp(28px, 8vw, 40px);
+        font-weight: 900;
+        color: #fff;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .collection-total-note,
+      .collection-total-disclaimer {
+        font-size: 11px;
+        color: #aeb1ba;
+        line-height: 1.5;
+      }
+
+      .collection-card .catalog-image {
+        height: 220px;
+      }
+
+      .collection-card-body {
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+
+      .collection-card-body h3 {
+        margin: 0;
+        color: #fff;
+        font-size: 13px;
+        line-height: 1.4;
+      }
+
+      .collection-market-value {
+        font-size: 17px;
+        color: #ff818b;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .collection-market-missing {
+        font-size: 12px;
+        color: #aeb1ba;
+        font-weight: 600;
+      }
+
+      .collection-card .catalog-remove {
+        margin-top: 0;
+      }
+
+      @media (max-width: 600px) {
+        .collection-card .catalog-image {
+          height: 165px;
+        }
+
+        .collection-card-body {
+          padding: 9px;
+        }
+
+        .collection-card-body h3 {
+          font-size: 11px;
+        }
+
+        .collection-market-value {
+          font-size: 15px;
+        }
+      }
+    `;
+
+    document.head.appendChild(style);
+  }
+
+  installCollectionStyles();
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', setup);
