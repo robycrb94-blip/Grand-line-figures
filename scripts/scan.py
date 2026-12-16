@@ -17,17 +17,14 @@ SOURCES_FILE = ROOT / "sources.json"
 FEED_FILE = ROOT / "data" / "feed.json"
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; GrandLineFigures/2.0)"
+    "User-Agent": "Mozilla/5.0 (compatible; GrandLineFigures/3.0)"
 }
 
-# Immagini controllate direttamente sulle schede ufficiali MegaHouse.
 IMAGE_OVERRIDES = {
     "https://one-piece.com/figure/83557/index.html":
         "https://en.megahobby.jp/cdn/shop/files/thumb_e9ca3a5f-f742-4f88-969f-25a3ab1169b2_300x300_crop_top.jpg?v=1791595900",
-
     "https://one-piece.com/figure/83806/index.html":
         "https://www.megahobby.jp/images/item/item_0000006226_wFPh4UjLRfav_01.jpg",
-
     "https://one-piece.com/figure/83675/index.html":
         "https://megahobby.jp/images/item/item_0000006182_Gm2t2ZsLvmse_01.jpg",
 }
@@ -56,6 +53,15 @@ EXCLUDE_TERMS = (
     "collaboration cafe", "café", "logo light",
 )
 
+BAD_IMAGE_TERMS = (
+    "search-btn", "search_button", "search-icon",
+    "search_icon", "favicon", "logo",
+    "header", "footer", "banner",
+    "loading", "placeholder", "no-image",
+    "noimage", "blank", "spacer",
+    "icon-", "/icons/", "sprite",
+)
+
 
 def clean(value):
     return " ".join(
@@ -67,7 +73,7 @@ def valid_image_url(url, base_url=""):
     if not url:
         return ""
 
-    url = url.strip()
+    url = unescape(str(url)).strip()
 
     if url.startswith("//"):
         url = "https:" + url
@@ -77,42 +83,35 @@ def valid_image_url(url, base_url=""):
     try:
         parsed = urlparse(url)
 
-        if parsed.scheme in ("http", "https") and parsed.netloc:
-            return url
-    except Exception:
-        pass
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            return ""
 
-    return ""
+        lowered = url.lower()
+
+        if any(term in lowered for term in BAD_IMAGE_TERMS):
+            return ""
+
+        if lowered.endswith((".svg", ".ico")):
+            return ""
+
+        return url
+    except Exception:
+        return ""
 
 
 def first_srcset_url(value):
     if not value:
         return ""
 
-    return value.split(",")[0].strip().split(" ")[0]
+    candidates = []
 
+    for part in value.split(","):
+        fields = part.strip().split()
 
-def extract_image_from_html(html, base_url=""):
-    if not html:
-        return ""
+        if fields:
+            candidates.append(fields[0])
 
-    patterns = (
-        r'<img[^>]+(?:data-src|data-original|data-lazy-src)=["\']([^"\']+)',
-        r'<img[^>]+src=["\']([^"\']+)',
-        r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)',
-        r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']',
-    )
-
-    for pattern in patterns:
-        match = re.search(pattern, html, re.IGNORECASE)
-
-        if match:
-            image = valid_image_url(match.group(1), base_url)
-
-            if image:
-                return image
-
-    return ""
+    return candidates[-1] if candidates else ""
 
 
 def parse_date(value):
@@ -245,12 +244,15 @@ class LinkParser(HTMLParser):
 
         elif tag.lower() == "img" and self.current is not None:
             image = (
-                attrs.get("data-src")
+                attrs.get("data-large_image")
+                or attrs.get("data-src")
                 or attrs.get("data-original")
                 or attrs.get("data-lazy-src")
                 or attrs.get("src")
                 or first_srcset_url(attrs.get("srcset", ""))
             )
+
+            image = valid_image_url(image)
 
             if image and not self.current["image"]:
                 self.current["image"] = image
@@ -277,9 +279,17 @@ class ProductImageParser(HTMLParser):
 
     def __init__(self):
         super().__init__()
-        self.meta_images = []
-        self.product_images = []
-        self.other_images = []
+        self.candidates = []
+
+    def add(self, url, score, label=""):
+        if not url:
+            return
+
+        self.candidates.append({
+            "url": url,
+            "score": score,
+            "label": label.lower()
+        })
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -292,53 +302,61 @@ class ProductImageParser(HTMLParser):
                 or ""
             ).lower()
 
-            if key in (
-                "og:image",
-                "og:image:url",
-                "twitter:image",
-                "twitter:image:src",
-                "image"
-            ):
-                value = attrs.get("content", "")
-                if value:
-                    self.meta_images.append(value)
+            value = attrs.get("content", "")
 
-        if tag.lower() in ("img", "source"):
-            image = (
-                attrs.get("data-large_image")
-                or attrs.get("data-src")
-                or attrs.get("data-original")
-                or attrs.get("data-lazy-src")
-                or attrs.get("src")
-                or first_srcset_url(attrs.get("srcset", ""))
-            )
+            if key in ("og:image", "og:image:url"):
+                self.add(value, 100, "og image")
 
-            if not image:
-                return
+            elif key in ("twitter:image", "twitter:image:src"):
+                self.add(value, 90, "twitter image")
 
-            classes = (
-                attrs.get("class", "")
-                + " "
-                + attrs.get("id", "")
-                + " "
-                + attrs.get("alt", "")
-            ).lower()
+            elif key == "image":
+                self.add(value, 75, "metadata image")
 
-            if any(word in classes for word in (
-                "wp-post-image",
-                "woocommerce-product-gallery",
-                "product-image",
-                "product-main",
-                "product-gallery",
-                "attachment-woocommerce_single",
-                "wp-image",
-                "mainvisual",
-                "item_main",
-                "item-image"
-            )):
-                self.product_images.append(image)
-            else:
-                self.other_images.append(image)
+        if tag.lower() not in ("img", "source"):
+            return
+
+        image = (
+            attrs.get("data-large_image")
+            or attrs.get("data-src")
+            or attrs.get("data-original")
+            or attrs.get("data-lazy-src")
+            or attrs.get("src")
+            or first_srcset_url(attrs.get("srcset", ""))
+        )
+
+        if not image:
+            return
+
+        label = " ".join((
+            attrs.get("class", ""),
+            attrs.get("id", ""),
+            attrs.get("alt", ""),
+            attrs.get("itemprop", "")
+        )).lower()
+
+        score = 10
+
+        if any(word in label for word in (
+            "wp-post-image",
+            "woocommerce-product-gallery",
+            "product-image",
+            "product-main",
+            "product-gallery",
+            "attachment-woocommerce_single",
+            "mainvisual",
+            "item_main",
+            "item-image",
+            "gallery"
+        )):
+            score += 60
+
+        if any(word in label for word in (
+            "thumbnail", "thumb", "small"
+        )):
+            score -= 5
+
+        self.add(image, score, label)
 
 
 def fetch_url(url):
@@ -352,52 +370,35 @@ def fetch_product_image(url):
     try:
         request = urllib.request.Request(url, headers=HEADERS)
 
-        with urllib.request.urlopen(request, timeout=15) as response:
+        with urllib.request.urlopen(request, timeout=20) as response:
             html = response.read().decode("utf-8", errors="replace")
 
         parser = ProductImageParser()
         parser.feed(html)
 
-        # Priorità:
-        # 1. Immagini riconosciute come immagini prodotto.
-        # 2. Altre immagini presenti nella pagina.
-        # 3. Metadati generici, che potrebbero contenere immagini standard.
-        candidates = (
-            parser.product_images
-            + parser.other_images
-            + parser.meta_images
-        )
-
-        ignored = (
-            "logo", "favicon", "icon", "banner",
-            "loading", "no-image", "noimage"
-        )
-
-        for candidate in candidates:
-            image = valid_image_url(candidate, url)
-
-            if not image:
-                continue
-
-            if any(word in image.lower() for word in ignored):
-                continue
-
-            return image
-
-        patterns = (
+        # Recupera anche immagini dichiarate nei dati strutturati.
+        json_patterns = (
             r'"image"\s*:\s*"([^"]+)"',
             r'"image"\s*:\s*\[\s*"([^"]+)"',
             r'"image"\s*:\s*\{\s*"url"\s*:\s*"([^"]+)"'
         )
 
-        for pattern in patterns:
-            match = re.search(pattern, html, re.IGNORECASE)
+        for pattern in json_patterns:
+            for match in re.finditer(pattern, html, re.IGNORECASE):
+                parser.add(match.group(1), 70, "structured data")
 
-            if match:
-                image = valid_image_url(match.group(1), url)
+        # Le immagini prodotto e Open Graph hanno priorità.
+        candidates = sorted(
+            parser.candidates,
+            key=lambda item: item["score"],
+            reverse=True
+        )
 
-                if image:
-                    return image
+        for candidate in candidates:
+            image = valid_image_url(candidate["url"], url)
+
+            if image:
+                return image
 
     except Exception as error:
         print(
@@ -430,6 +431,28 @@ def make_item(
         "kind": classify_kind(title, source.get("kind", "Ufficiale"), link),
         "region": source.get("region", "Internazionale"),
     }
+
+
+def extract_image_from_html(html, base_url=""):
+    if not html:
+        return ""
+
+    parser = ProductImageParser()
+    parser.feed(html)
+
+    candidates = sorted(
+        parser.candidates,
+        key=lambda item: item["score"],
+        reverse=True
+    )
+
+    for candidate in candidates:
+        image = valid_image_url(candidate["url"], base_url)
+
+        if image:
+            return image
+
+    return ""
 
 
 def read_feed(source):
@@ -494,6 +517,8 @@ def read_feed(source):
                     image_url = candidate
 
         link = urljoin(source["url"], link)
+
+        image_url = valid_image_url(image_url, link)
 
         if not image_url:
             image_url = extract_image_from_html(
@@ -603,7 +628,11 @@ def main():
                     item.get("url", "")
                 )
 
-                item.setdefault("image_url", "")
+                # Elimina dal feed le vecchie icone e i segnaposto.
+                item["image_url"] = valid_image_url(
+                    item.get("image_url", "")
+                )
+
                 items[item["id"]] = item
 
         except (
@@ -624,7 +653,9 @@ def main():
                 previous = items.get(item["id"], {})
 
                 if not item.get("image_url"):
-                    item["image_url"] = previous.get("image_url", "")
+                    item["image_url"] = valid_image_url(
+                        previous.get("image_url", "")
+                    )
 
                 items[item["id"]] = item
 
@@ -640,8 +671,9 @@ def main():
                 f"{type(error).__name__}: {error}"
             )
 
-    # Rilettura delle pagine ufficiali e recupero delle immagini.
-    # Per Kaioland e ClubHouse si interviene solo se manca l'immagine.
+    # Riprova a recuperare le immagini dalle schede prodotto.
+    # Per le fonti ufficiali controlla tutte le schede.
+    # Per Kaioland e ClubHouse controlla quelle senza immagine.
     targets = [
         item for item in items.values()
         if (
@@ -649,7 +681,7 @@ def main():
             and (
                 "one piece.com" in item.get("source", "").lower()
                 or (
-                    not item.get("image_url")
+                    not valid_image_url(item.get("image_url", ""))
                     and (
                         "kaioland" in item.get("source", "").lower()
                         or "clubhouse statues" in item.get("source", "").lower()
@@ -659,12 +691,12 @@ def main():
         )
     ]
 
-    recovered = 0
-
     print(
         f"Ricerca immagini nelle schede prodotto: "
         f"{len(targets)} pagine"
     )
+
+    recovered = 0
 
     with ThreadPoolExecutor(max_workers=5) as executor:
         futures = {
@@ -685,17 +717,14 @@ def main():
             except Exception:
                 pass
 
-    print(
-        f"Nuove immagini recuperate dalle schede: {recovered}"
-    )
+    print(f"Nuove immagini recuperate: {recovered}")
 
-    # Le immagini verificate hanno sempre la precedenza.
+    # Le immagini controllate manualmente hanno sempre la precedenza.
     for item in items.values():
         override = IMAGE_OVERRIDES.get(item.get("url", ""))
 
         if override:
             item["image_url"] = override
-            print(f"Immagine verificata applicata: {item['title']}")
 
     ordered = sorted(
         items.values(),
@@ -719,20 +748,16 @@ def main():
     )
 
     image_count = sum(
-        bool(item.get("image_url"))
+        bool(valid_image_url(item.get("image_url", "")))
         for item in output["items"]
     )
 
-    print(
-        f"Archivio aggiornato: {len(output['items'])} prodotti pertinenti"
-    )
+    missing_count = len(output["items"]) - image_count
 
-    print(
-        f"Prodotti con anteprima: {image_count}"
-    )
+    print(f"Archivio aggiornato: {len(output['items'])} prodotti")
+    print(f"Prodotti con anteprima valida: {image_count}")
+    print(f"Prodotti senza anteprima: {missing_count}")
 
 
 if __name__ == "__main__":
     main()
-
-
