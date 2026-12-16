@@ -17,7 +17,7 @@ SOURCES_FILE = ROOT / "sources.json"
 FEED_FILE = ROOT / "data" / "feed.json"
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; GrandLineFigures/1.7)"
+    "User-Agent": "Mozilla/5.0 (compatible; GrandLineFigures/1.8)"
 }
 
 PRODUCT_TERMS = (
@@ -341,10 +341,11 @@ def fetch_product_image(url):
         parser = ProductImageParser()
         parser.feed(html)
 
-        # Prima i metadati della foto principale
+        # Prima le immagini identificate come immagini del prodotto.
+        # Poi i metadati e infine le altre immagini della pagina.
         candidates = (
-            parser.meta_images
-            + parser.product_images
+            parser.product_images
+            + parser.meta_images
             + parser.other_images
         )
 
@@ -354,7 +355,7 @@ def fetch_product_image(url):
             if image:
                 return image
 
-        # Ultimo tentativo: immagine dichiarata nei dati JSON-LD
+        # Ultimo tentativo: immagine dichiarata nei dati JSON-LD.
         patterns = (
             r'"image"\s*:\s*"([^"]+)"',
             r'"image"\s*:\s*\[\s*"([^"]+)"',
@@ -594,7 +595,8 @@ def main():
             for item in found:
                 previous = items.get(item["id"], {})
 
-                # Non perdere una foto già recuperata
+                # Non perdere una foto già recuperata,
+                # salvo quando la nuova scansione ne trova una.
                 if not item.get("image_url"):
                     item["image_url"] = previous.get("image_url", "")
 
@@ -612,16 +614,23 @@ def main():
                 f"{type(error).__name__}: {error}"
             )
 
-    # Recupera le foto mancanti dalle singole schede prodotto
+    # Recupera le immagini dalle singole schede prodotto.
+    # Per ONE PIECE.com controlla sempre la pagina singola,
+    # anche se la pagina elenco ha già fornito un'immagine.
     targets = [
         item for item in items.values()
         if (
-            not item.get("image_url")
+            item.get("url", "").startswith("http")
             and (
-                "kaioland" in item.get("source", "").lower()
-                or "clubhouse statues" in item.get("source", "").lower()
+                "one piece.com" in item.get("source", "").lower()
+                or (
+                    not item.get("image_url")
+                    and (
+                        "kaioland" in item.get("source", "").lower()
+                        or "clubhouse statues" in item.get("source", "").lower()
+                    )
+                )
             )
-            and item.get("url", "").startswith("http")
         )
     ]
 
@@ -645,6 +654,8 @@ def main():
                 image = future.result()
 
                 if image:
+                    # La pagina del singolo prodotto ha priorità
+                    # sull'immagine della pagina elenco.
                     item["image_url"] = image
                     recovered += 1
 
