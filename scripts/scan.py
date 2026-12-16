@@ -1,4 +1,5 @@
 
+
 import json
 import hashlib
 import re
@@ -17,7 +18,14 @@ SOURCES_FILE = ROOT / "sources.json"
 FEED_FILE = ROOT / "data" / "feed.json"
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; GrandLineFigures/1.8)"
+    "User-Agent": "Mozilla/5.0 (compatible; GrandLineFigures/1.9)"
+}
+
+# Immagini verificate manualmente: hanno priorità assoluta
+# rispetto a quelle recuperate automaticamente.
+IMAGE_OVERRIDES = {
+    "https://one-piece.com/figure/83557/index.html":
+        "https://en.megahobby.jp/cdn/shop/files/thumb_e9ca3a5f-f742-4f88-969f-25a3ab1169b2_300x300_crop_top.jpg?v=1791595900"
 }
 
 PRODUCT_TERMS = (
@@ -341,8 +349,6 @@ def fetch_product_image(url):
         parser = ProductImageParser()
         parser.feed(html)
 
-        # Prima le immagini identificate come immagini del prodotto.
-        # Poi i metadati e infine le altre immagini della pagina.
         candidates = (
             parser.product_images
             + parser.meta_images
@@ -355,7 +361,6 @@ def fetch_product_image(url):
             if image:
                 return image
 
-        # Ultimo tentativo: immagine dichiarata nei dati JSON-LD.
         patterns = (
             r'"image"\s*:\s*"([^"]+)"',
             r'"image"\s*:\s*\[\s*"([^"]+)"',
@@ -595,8 +600,6 @@ def main():
             for item in found:
                 previous = items.get(item["id"], {})
 
-                # Non perdere una foto già recuperata,
-                # salvo quando la nuova scansione ne trova una.
                 if not item.get("image_url"):
                     item["image_url"] = previous.get("image_url", "")
 
@@ -615,8 +618,7 @@ def main():
             )
 
     # Recupera le immagini dalle singole schede prodotto.
-    # Per ONE PIECE.com controlla sempre la pagina singola,
-    # anche se la pagina elenco ha già fornito un'immagine.
+    # Per ONE PIECE.com controlla sempre la pagina singola.
     targets = [
         item for item in items.values()
         if (
@@ -654,8 +656,6 @@ def main():
                 image = future.result()
 
                 if image:
-                    # La pagina del singolo prodotto ha priorità
-                    # sull'immagine della pagina elenco.
                     item["image_url"] = image
                     recovered += 1
 
@@ -665,6 +665,15 @@ def main():
     print(
         f"Nuove immagini recuperate dalle schede: {recovered}"
     )
+
+    # Applica per ultima l'immagine MegaHouse verificata.
+    # In questo modo nessun recupero automatico può sostituirla.
+    for item in items.values():
+        override = IMAGE_OVERRIDES.get(item.get("url", ""))
+
+        if override:
+            item["image_url"] = override
+            print(f"Immagine verificata applicata: {item['title']}")
 
     ordered = sorted(
         items.values(),
