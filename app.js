@@ -1,3 +1,4 @@
+
 const $ = s => document.querySelector(s);
 
 let all = [];
@@ -779,10 +780,11 @@ function render() {
     ).toLowerCase().includes(q);
   });
 
-  // ORDINA GLI ANNUNCI DAL PIÙ RECENTE AL MENO RECENTE
+  // ORDINA PER DATA DI AGGIUNTA ALL'ARCHIVIO
+  // Gli annunci più recentemente individuati vengono mostrati prima.
   arr.sort((a, b) => {
-    const dateA = Date.parse(a.published_at || a.discovered_at || '') || 0;
-    const dateB = Date.parse(b.published_at || b.discovered_at || '') || 0;
+    const dateA = Date.parse(a.discovered_at || a.published_at || '') || 0;
+    const dateB = Date.parse(b.discovered_at || b.published_at || '') || 0;
     return dateB - dateA;
   });
 
