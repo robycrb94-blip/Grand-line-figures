@@ -650,6 +650,14 @@ def main():
                 FEED_FILE.read_text(encoding="utf-8")
             )
 
+            # Gli annunci già presenti non hanno una data storica
+            # di individuazione: usiamo la data dell'ultimo feed
+            # come riferimento iniziale, senza inventare date passate.
+            legacy_discovered_at = (
+                old.get("updated_at")
+                or datetime.now(timezone.utc).isoformat()
+            )
+
             for item in old.get("items", []):
                 if not item.get("id"):
                     continue
@@ -677,6 +685,10 @@ def main():
                     item.get("image_url", "")
                 )
 
+                # Data di riferimento per gli annunci già archiviati.
+                if not item.get("discovered_at"):
+                    item["discovered_at"] = legacy_discovered_at
+
                 items[item["id"]] = item
 
         except (
@@ -695,6 +707,15 @@ def main():
 
             for item in found:
                 previous = items.get(item["id"], {})
+
+                # Conserva la prima data di individuazione.
+                # Per un annuncio nuovo registra la data attuale.
+                if previous.get("discovered_at"):
+                    item["discovered_at"] = previous["discovered_at"]
+                else:
+                    item["discovered_at"] = datetime.now(
+                        timezone.utc
+                    ).isoformat()
 
                 if not item.get("image_url"):
                     item["image_url"] = valid_image_url(
@@ -767,9 +788,15 @@ def main():
         if override:
             item["image_url"] = override
 
+    # Prima la data di pubblicazione, se disponibile.
+    # Altrimenti usa la data di prima individuazione.
     ordered = sorted(
         items.values(),
-        key=lambda item: item.get("published_at") or "",
+        key=lambda item: (
+            item.get("published_at")
+            or item.get("discovered_at")
+            or ""
+        ),
         reverse=True
     )
 
