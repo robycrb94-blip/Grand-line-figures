@@ -1,4 +1,3 @@
-
 const $ = s => document.querySelector(s);
 
 let all = [];
@@ -778,6 +777,13 @@ function render() {
       (x.description || '') + ' ' +
       (x.source || '')
     ).toLowerCase().includes(q);
+  });
+
+  // ORDINA GLI ANNUNCI DAL PIÙ RECENTE AL MENO RECENTE
+  arr.sort((a, b) => {
+    const dateA = Date.parse(a.published_at || a.discovered_at || '') || 0;
+    const dateB = Date.parse(b.published_at || b.discovered_at || '') || 0;
+    return dateB - dateA;
   });
 
   $('#count').textContent = arr.length;
