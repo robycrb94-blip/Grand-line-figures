@@ -788,13 +788,13 @@ def main():
         if override:
             item["image_url"] = override
 
-    # Prima la data di pubblicazione, se disponibile.
-    # Altrimenti usa la data di prima individuazione.
+    # Prima la data di aggiunta all'archivio.
+    # La data di pubblicazione viene usata solo come ripiego.
     ordered = sorted(
         items.values(),
         key=lambda item: (
-            item.get("published_at")
-            or item.get("discovered_at")
+            item.get("discovered_at")
+            or item.get("published_at")
             or ""
         ),
         reverse=True
