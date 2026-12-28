@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-28T23:03:50.780228+00:00",
+  "updated_at": "2026-12-28T23:46:50.350424+00:00",
   "items": [
     {
       "id": "aa61f234317daf17d84a",
@@ -471,13 +471,13 @@
     },
     {
       "id": "8e7505c3f64cea50ba1e",
-      "title": "Pre-order now",
+      "title": "Add to cart",
       "description": "",
       "url": "https://www.clubhousestatues.com/product/one-piece-jacksdo-studio-king-broken-wings-ornament/?add-to-cart=98017",
       "image_url": "",
       "published_at": null,
       "source": "ClubHouse Statues - One Piece Resin",
-      "type": "preorder",
+      "type": "release",
       "kind": "Resin",
       "region": "Internazionale",
       "discovered_at": "2026-12-23T04:19:25.541624+00:00"
@@ -653,7 +653,7 @@
     },
     {
       "id": "aa0586c7ac27d099d546",
-      "title": "Black Studio Jaguar D Saul",
+      "title": "Jaguar D Saul",
       "description": "",
       "url": "https://www.clubhousestatues.com/product/one-piece-black-studio-jaguar-d-saul/",
       "image_url": "https://www.clubhousestatues.com/wp-content/uploads/2026/12/110a731a3f4e3bdee7eb0ea7bda9c2d9-100x100.jpg",
