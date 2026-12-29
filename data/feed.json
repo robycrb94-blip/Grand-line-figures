@@ -1,6 +1,32 @@
 {
-  "updated_at": "2026-12-29T13:00:22.623698+00:00",
+  "updated_at": "2026-12-29T13:55:55.840675+00:00",
   "items": [
+    {
+      "id": "8cc83d6633e8b8e0781c",
+      "title": "Monkey D Garp",
+      "description": "",
+      "url": "https://www.clubhousestatues.com/product/one-piece-jimei-palace-studio-monkey-d-garp/",
+      "image_url": "https://www.clubhousestatues.com/wp-content/uploads/2026/12/Garp-7-100x100.jpg",
+      "published_at": null,
+      "source": "ClubHouse Statues - One Piece Resin",
+      "type": "release",
+      "kind": "Resin",
+      "region": "Internazionale",
+      "discovered_at": "2026-12-29T13:55:32.235560+00:00"
+    },
+    {
+      "id": "b1d2e8bcc4f6e4d40107",
+      "title": "Pre-order now",
+      "description": "",
+      "url": "https://www.clubhousestatues.com/product/one-piece-jimei-palace-studio-monkey-d-garp/?add-to-cart=101565",
+      "image_url": "",
+      "published_at": null,
+      "source": "ClubHouse Statues - One Piece Resin",
+      "type": "preorder",
+      "kind": "Resin",
+      "region": "Internazionale",
+      "discovered_at": "2026-12-29T13:55:32.235521+00:00"
+    },
     {
       "id": "bf575a23bf8cc60639e6",
       "title": "One Piece Zzz Studio Marshall D Teach Blackbeard Resin Statue",
